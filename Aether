@@ -104,6 +104,7 @@ do
 end
 
 --==== AETHER: в клоне нет Player.SpawnPos — создаём локальную замену ====--
+print("[Aether] stage: services + RS proxy ready | Events =", tostring(ReplicatedStorage.Events), "| Gui =", tostring(ReplicatedStorage.Gui))
 if not localPlayer:FindFirstChild("SpawnPos") then
 	local spawnProxy = Instance.new("ObjectValue")
 	spawnProxy.Name = "SpawnPos"
@@ -1331,14 +1332,18 @@ gameApi.Setup = function(api)
 	api.Shops = require(activatables.Shops).ButtonEffect
 	api.Toys = require(activatables.Toys).ButtonEffect
 	api.ToysText = require(activatables.Toys).ButtonText
-	secureCall(api.LocalCollect)
-
-	if type(debug.getupvalue(api.LocalPlanters, 1)) ~= "table" then
-		error("debug.getupvalue failed")
+	local collectOk, collectErr = pcall(secureCall, api.LocalCollect)
+	if not collectOk then
+		warn("[Aether] LocalCollect init failed: " .. tostring(collectErr))
 	end
 
-	if not getconnections(gameGui.Dialog.ButtonOverlay.MouseButton1Click)[1].Function then
-		error("getconnections failed")
+	if type(debug.getupvalue(api.LocalPlanters, 1)) ~= "table" then
+		warn("[Aether] debug.getupvalue(LocalPlanters, 1) is not a table")
+	end
+
+	local dialogConnections = getconnections(gameGui.Dialog.ButtonOverlay.MouseButton1Click)
+	if not (dialogConnections and dialogConnections[1] and dialogConnections[1].Function) then
+		warn("[Aether] getconnections(NPC dialog) returned nothing")
 	end
 end
 
@@ -64554,6 +64559,7 @@ threads:Add("antistuck", function()
 end)
 
 do
+	print("[Aether] tab: Home")
 	local Home = controls.home.AddFolder("Home")
 	local uptimeLabel = Home.AddLabel("Uptime: 00:00:00")
 	local serverUptimeLabel = Home.AddLabel("Server Uptime: " .. formatTime(workspace.ServerTime.Value))
@@ -64665,22 +64671,39 @@ if isfile("aetherplanters-" .. localPlayer.Name .. ".json") then
 end
 
 local setupAttempts = 0
+local setupOk = false
 
-while not (not (setupAttempts < 5) or not (not pcall(gameApi.SetupSecureCall) or not pcall(gameApi.Setup, gameApi))) do
-	task.wait(0.1)
+while setupAttempts < 5 do
+	local setupSuccess, setupError = pcall(function()
+		gameApi.SetupSecureCall()
+		gameApi.Setup(gameApi)
+	end)
+
+	if setupSuccess then
+		setupOk = true
+		break
+	end
+
 	setupAttempts += 1
+	warn("[Aether] gameApi.Setup failed (attempt " .. setupAttempts .. "/5): " .. tostring(setupError))
+	task.wait(0.1)
 end
 
-if setupAttempts == 5 then
+if not setupOk then
 	local StarterGui = getService("StarterGui")
-	return StarterGui:SetCore("SendNotification", { Title = "Warning", Text = "Your executor is not supported.", Duration = 10 })
+	warn("[Aether] Setup failed 5 times, UI features disabled. Send the [Aether] lines above.")
+	StarterGui:SetCore("SendNotification", { Title = "Aether", Text = "Setup failed - see F9 console", Duration = 15 })
+	return
 end
 
 do
 	local playerStats = gameApi:Cache()
-	local userId = playerStats.UserId
-	local loadTime = playerStats.LoadTime
-	if not userId or tonumber(tostring(userId)) ~= userId or not (not (userId <= 0) and not (not loadTime or tonumber(tostring(loadTime)) ~= loadTime or not (not (loadTime < 1.7e9) and not (loadTime > 2e9 or not (not isfunctionhooked(os.time) and not isfunctionhooked(os.date) and not isfunctionhooked(gameApi.ClientStatCache.Get)))))) then
+	local userId = playerStats and playerStats.UserId
+	local loadTime = playerStats and playerStats.LoadTime
+	local statsOk = not (not userId or tonumber(tostring(userId)) ~= userId or not (not (userId <= 0) and not (not loadTime or tonumber(tostring(loadTime)) ~= loadTime or not (not (loadTime < 1.7e9) and not (loadTime > 2e9 or not (not isfunctionhooked(os.time) and not isfunctionhooked(os.date) and not isfunctionhooked(gameApi.ClientStatCache.Get)))))))
+	print("[Aether] stage: stats | type =", typeof(playerStats), "| userId =", tostring(userId), "| loadTime =", tostring(loadTime), "| ok =", tostring(statsOk))
+	if not statsOk then
+		warn("[Aether] stats check failed -> features will NOT be built")
 		return
 	end
 	local userFlag = userIdFlags[userId]
@@ -64860,7 +64883,9 @@ do
 		LPH_CRASH()
 	end
 
-	if not (userFlag == false or not localPlayer.UserId or not (not (localPlayer.UserId <= 0) and userId == localPlayer.UserId)) then
+	local gatePass = not (userFlag == false or not localPlayer.UserId or not (not (localPlayer.UserId <= 0) and userId == localPlayer.UserId))
+	print("[Aether] stage: gate | pass =", tostring(gatePass), "| userFlag =", tostring(userFlag), "| statsUserId =", tostring(userId), "| myUserId =", tostring(localPlayer.UserId))
+	if gatePass then
 		local userId2 = localPlayer.UserId
 
 		if tonumber(tostring(localPlayer.UserId)) == userId2 then
@@ -64878,6 +64903,7 @@ do
 			end
 
 			_G.loading = nil
+			print("[Aether] stage: claimHive start")
 			local claimOk, claimErr = pcall(claimHive)
 			if not claimOk then
 				warn("[Aether] claimHive error: " .. tostring(claimErr))
@@ -64889,9 +64915,11 @@ do
 			if not fieldsOk then
 				warn("[Aether] updateAvailableFields error: " .. tostring(fieldsErr))
 			end
+			print("[Aether] stage: features build start | bees =", tostring(state.bees), "| fields =", tostring(#availableFields))
 			local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
 			do
+				print("[Aether] tab: Farming")
 				local farming = controls.farming
 				local Farming = farming.AddFolder("Farming")
 				local farmFolder = farming.AddFolder("Farm Settings")
@@ -65436,6 +65464,7 @@ which bees and get all 3 targets if
 			Badges.AddDropdown("Priority", { "Highest Level", "Lowest Level", "Lowest Pollen Needed" }, nil, nil, "autofarm", "badgep")
 
 			do
+				print("[Aether] tab: Combat")
 				local combat = controls.combat
 				local Combat = combat.AddFolder("Combat")
 				local bossTimersFolder = combat.AddFolder("Boss Timers", true)
@@ -65607,6 +65636,7 @@ which bees and get all 3 targets if
 			end
 
 			do
+				print("[Aether] tab: Quests")
 				local quests = controls.quests
 				local Quests = quests.AddFolder("Quests")
 				local questSettingsFolder = quests.AddFolder("Quest Settings", true)
@@ -65741,6 +65771,7 @@ which bees and get all 3 targets if
 			end
 
 			do
+				print("[Aether] tab: Planters")
 				local planters = controls.planters
 				local Planters = planters.AddFolder("Planters")
 				local planterTimersFolder = planters.AddFolder("Planter Timers", true)
@@ -66048,6 +66079,7 @@ which bees and get all 3 targets if
 				monthlyFolder.Toggle(true, true)
 			end
 
+			print("[Aether] tab: Toys")
 			local toys = controls.toys
 
 			do
@@ -66787,6 +66819,7 @@ which bees and get all 3 targets if
 			end
 
 			do
+				print("[Aether] tab: RBC")
 				local rbcFolder = controls.rbc.AddFolder("Robo Bear Challenge")
 				local rbcQuestFolder = controls.rbc.AddFolder("Quest Settings", true)
 				local rbcUpgradeFolder = controls.rbc.AddFolder("Upgrade Settings", true)
@@ -66990,6 +67023,7 @@ more accurate dodging]],
 			end
 
 			do
+				print("[Aether] tab: Webhook")
 				local webhook = controls.webhook
 				local Webhook = webhook.AddFolder("Webhook")
 				local webhookFolder = webhook.AddFolder("Webhook Settings", true)
@@ -67236,6 +67270,7 @@ more accurate dodging]],
 			end
 
 			do
+				print("[Aether] tab: Config")
 				local config = controls.config
 				local Movement = config.AddFolder("Movement")
 				local Settings = config.AddFolder("Settings", true)
@@ -67563,6 +67598,7 @@ more accurate dodging]],
 			end
 
 			do
+				print("[Aether] tab: Debug")
 				local debug_ = controls.debug
 				local Debug = debug_.AddFolder("Debug")
 				local antiLagFolder = debug_.AddFolder("Anti Lag", true)
