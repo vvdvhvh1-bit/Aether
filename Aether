@@ -1,8 +1,12 @@
 -- discord.gg/syncrypt
 
+warn("[Aether] build 12.12-v4 | place=" .. tostring(game.PlaceId) .. " | name=" .. tostring(game.Name) .. " | clock=" .. tostring(os.clock()))
+pcall(function()
+	game:GetService("StarterGui"):SetCore("SendNotification", { Title = "Aether v4", Text = "Script loaded", Duration = 6 })
+end)
+
 if _G.loading and type(_G.loading) == "number" and os.clock() - _G.loading < 5 then return end
 _G.loading = os.clock()
-warn("[Aether] build 12.12-v3 | place=" .. tostring(game.PlaceId) .. " | name=" .. tostring(game.Name))
 if not getthreadidentity or getthreadidentity()<8 then return(cloneref and cloneref(game:GetService("StarterGui")) or game:GetService("StarterGui")):SetCore("SendNotification",{Title="Warning",Text="Your executor is not supported.",Duration=10})end
 
 
@@ -1306,6 +1310,7 @@ gameApi.SetupSecureCall = function()
 end
 
 gameApi.Setup = function(api)
+	warn("[Aether] setup: requires start")
 	api.Events = ReplicatedStorage.Events
 	api.Badges = require(ReplicatedStorage.Badges)
 	api.ItemPackages = require(ReplicatedStorage.ItemPackages)
@@ -1335,10 +1340,23 @@ gameApi.Setup = function(api)
 	api.Shops = require(activatables.Shops).ButtonEffect
 	api.Toys = require(activatables.Toys).ButtonEffect
 	api.ToysText = require(activatables.Toys).ButtonText
-	local collectOk, collectErr = pcall(secureCall, api.LocalCollect)
-	if not collectOk then
-		warn("[Aether] LocalCollect init failed: " .. tostring(collectErr))
+	local collectDone = false
+	task.spawn(function()
+		local collectOk, collectErr = pcall(secureCall, api.LocalCollect)
+		if not collectOk then
+			warn("[Aether] LocalCollect init failed: " .. tostring(collectErr))
+		end
+		collectDone = true
+	end)
+
+	local collectStart = os.clock()
+	while not collectDone and os.clock() - collectStart < 5 do
+		task.wait()
 	end
+	if not collectDone then
+		warn("[Aether] LocalCollect init still running after 5s, continuing")
+	end
+	warn("[Aether] setup: requires + localcollect done")
 
 	if type(debug.getupvalue(api.LocalPlanters, 1)) ~= "table" then
 		warn("[Aether] debug.getupvalue(LocalPlanters, 1) is not a table")
@@ -1348,6 +1366,7 @@ gameApi.Setup = function(api)
 	if not (dialogConnections and dialogConnections[1] and dialogConnections[1].Function) then
 		warn("[Aether] getconnections(NPC dialog) returned nothing")
 	end
+	warn("[Aether] setup: checks done")
 end
 
 gameApi.Cache = function(api, ...)
