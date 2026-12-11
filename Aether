@@ -119,7 +119,8 @@ if game.PlaceId == 15579077077 then
 	return loadstring(game:HttpGet(getUrl("hivehub.lua")))()
 end
 
-if game.PlaceId ~= 1537690962 then
+-- 1537690962 = Bee Swarm Simulator; 78788489899534 = BSS clone ("Throw Food for Chickens")
+if game.PlaceId ~= 1537690962 and game.PlaceId ~= 78788489899534 then
 	local StarterGui = getService("StarterGui")
 	return StarterGui:SetCore("SendNotification", { Title = "Warning", Text = "You're not in Bee Swarm Simulator.", Duration = 5 })
 end
@@ -1512,36 +1513,79 @@ do
 	local visible = true
 	local fieldClones = {}
 	local searchEntries = {}
-	local isDesktop = ScreenGui.AbsoluteSize.X >= 850 and ScreenGui.AbsoluteSize.Y >= 500
+	local viewport = (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
+	local isDesktop = viewport.X >= 1000 and viewport.Y >= 620
 	isDesktop = _G.desktop or isDesktop
 
-	local sidebarWidth = isDesktop and 166 or 122
-	local titleBarHeight = 38
-	local headerBarHeight = 40
-	local contentTopOffset = titleBarHeight + headerBarHeight + 18
+	-- Design is authored at 1016x628 (reference mock-up scale) and scaled down to the viewport.
+	local scaleFactor = isDesktop and math.clamp(math.min(viewport.X / 1050, viewport.Y / 660), 0.8, 1) or 1
 
-	local vector2 = isDesktop and Vector2.new(780, 480) or Vector2.new(490, 310)
+	local function d(value)
+		return math.floor(value * scaleFactor + 0.5)
+	end
+
+	local baseLayout = isDesktop and {
+		W = 1016, H = 628,
+		title = 50, sidebar = 218,
+		padL = 28, padR = 29, headerGap = 25, header = 53,
+		gap = 17, footer = 77, footerBottom = 26,
+		cardR = 14, rowH = 46, rowGap = 6, rowR = 12, icon = 22, iconX = 21, textX = 58,
+		padCard = 17, cardHead = 44, cardGap = 10,
+		fontTitle = 14, fontTab = 13.5, fontBody = 12.5, fontSmall = 11,
+		switchW = 40, switchH = 22, knob = 16, switchRow = 24, switchLabelX = 64,
+		sliderH = 46, trackH = 5, thumb = 16,
+		inputH = 32, ddH = 36, ddItem = 28, btnH = 30,
+	} or {
+		W = 470, H = 300,
+		title = 40, sidebar = 110,
+		padL = 12, padR = 12, headerGap = 10, header = 42,
+		gap = 10, footer = 0, footerBottom = 0,
+		cardR = 10, rowH = 34, rowGap = 4, rowR = 9, icon = 18, iconX = 12, textX = 38,
+		padCard = 12, cardHead = 34, cardGap = 8,
+		fontTitle = 12.5, fontTab = 12, fontBody = 11.5, fontSmall = 10,
+		switchW = 34, switchH = 19, knob = 13, switchRow = 22, switchLabelX = 44,
+		sliderH = 36, trackH = 4, thumb = 13,
+		inputH = 28, ddH = 30, ddItem = 24, btnH = 26,
+	}
+
+	local L = {}
+	for key, value in pairs(baseLayout) do
+		L[key] = d(value)
+	end
+
+	local sidebarWidth = L.sidebar
+	local titleBarHeight = L.title
+	local headerBarHeight = L.header
+	local contentTopOffset = L.title + L.headerGap + L.header + L.gap
+	local contentLeft = L.sidebar + L.padL
+	local contentWidth = L.W - contentLeft - L.padR
+	local footerBlock = L.footer > 0 and (L.footer + L.footerBottom + L.gap) or L.gap
+	local contentHeight = L.H - contentTopOffset - footerBlock
+
+	local vector2 = Vector2.new(L.W, L.H)
 	local vector22 = vector2
-	local vector23 = Vector2.new(450, 280)
-	local vector24 = Vector2.new(450, 280)
+	local vector23 = Vector2.new(d(450), d(280))
+	local vector24 = Vector2.new(d(450), d(280))
 
 	local theme = {
-		bg = Color3.fromRGB(19, 18, 28),
-		sidebar = Color3.fromRGB(22, 21, 32),
-		card = Color3.fromRGB(26, 24, 38),
-		input = Color3.fromRGB(20, 19, 30),
-		inputAlt = Color3.fromRGB(32, 30, 46),
-		border = Color3.fromRGB(44, 40, 62),
-		borderLight = Color3.fromRGB(58, 52, 82),
+		bg = Color3.fromRGB(22, 21, 30),
+		sidebar = Color3.fromRGB(30, 28, 42),
+		card = Color3.fromRGB(30, 28, 42),
+		input = Color3.fromRGB(38, 35, 55),
+		inputAlt = Color3.fromRGB(40, 36, 56),
+		border = Color3.fromRGB(42, 39, 54),
+		borderLight = Color3.fromRGB(58, 52, 76),
+		dot = Color3.fromRGB(74, 68, 89),
 		accent = Color3.fromRGB(147, 51, 234),
 		accentLight = Color3.fromRGB(168, 85, 247),
 		accentGlow = Color3.fromRGB(192, 132, 252),
-		accentSoft = Color3.fromRGB(48, 33, 74),
-		switchOff = Color3.fromRGB(48, 44, 68),
-		knobOff = Color3.fromRGB(185, 180, 205),
-		textPrimary = Color3.fromRGB(244, 244, 250),
-		textSecondary = Color3.fromRGB(172, 168, 194),
-		textMuted = Color3.fromRGB(122, 118, 146),
+		accentSoft = Color3.fromRGB(43, 37, 66),
+		switchOff = Color3.fromRGB(58, 49, 78),
+		knobOff = Color3.fromRGB(201, 196, 219),
+		trackEmpty = Color3.fromRGB(44, 41, 60),
+		textPrimary = Color3.fromRGB(242, 241, 247),
+		textSecondary = Color3.fromRGB(170, 164, 190),
+		textMuted = Color3.fromRGB(128, 122, 148),
 	}
 
 	local color_ = theme.bg
@@ -1574,9 +1618,17 @@ do
 	local function setSwitchVisual(switchBtn, state, instant)
 		if not switchBtn then return end
 		local knob = switchBtn:FindFirstChild("Knob")
+		local gradient = switchBtn:FindFirstChild("Gradient")
+		local stroke = switchBtn:FindFirstChildOfClass("UIStroke")
 		local targetColor = state and uicolor or theme.switchOff
-		local targetKnobPos = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+		local targetKnobPos = state and UDim2.new(1, -(L.knob + d(3)), 0.5, -L.knob / 2) or UDim2.new(0, d(3), 0.5, -L.knob / 2)
 		local targetKnobColor = state and Color3.fromRGB(255, 255, 255) or theme.knobOff
+		if gradient then
+			gradient.Enabled = state
+		end
+		if stroke then
+			stroke.Transparency = state and 0.45 or 0.8
+		end
 		if instant then
 			switchBtn.BackgroundColor3 = targetColor
 			if knob then
@@ -1607,7 +1659,7 @@ do
 	ImageLabel.Size = UDim2.new(0, vector22.X, 0, vector22.Y)
 	ImageLabel.Parent = ScreenGui
 	mobileToggleButton = ImageLabel
-	addCorner(ImageLabel, 12)
+	addCorner(ImageLabel, d(16))
 	addStroke(ImageLabel, theme.border, 1, 0)
 
 	if _G.background then
@@ -1696,13 +1748,22 @@ do
 		end
 	end))
 
+	local function addGradient(parent, colorA, colorB, rotation)
+		local gradient = Instance.new("UIGradient")
+		gradient.Name = "Gradient"
+		gradient.Color = ColorSequence.new(colorA, colorB)
+		gradient.Rotation = rotation or 0
+		gradient.Parent = parent
+		return gradient
+	end
+
 	-- Top Title Bar template
 	do
 		local Frame = Instance.new("Frame")
 		Frame.Name = "Bar"
 		Frame.BackgroundColor3 = theme.sidebar
 		Frame.BorderSizePixel = 0
-		Frame.Size = UDim2.new(1, 0, 0, titleBarHeight)
+		Frame.Size = UDim2.new(1, 0, 0, L.title)
 		uiParts.bar = Frame
 
 		local Divider = Instance.new("Frame")
@@ -1716,26 +1777,32 @@ do
 		local Dots = Instance.new("Frame")
 		Dots.Name = "Dots"
 		Dots.BackgroundTransparency = 1
-		Dots.Position = UDim2.new(0, 14, 0.5, -5)
-		Dots.Size = UDim2.new(0, 48, 0, 10)
+		Dots.Position = UDim2.new(0, d(20), 0.5, -d(6))
+		Dots.Size = UDim2.new(0, d(60), 0, d(12))
 		Dots.Parent = Frame
 
-		local dotColors = {
-			Color3.fromRGB(108, 104, 132),
-			Color3.fromRGB(108, 104, 132),
-			Color3.fromRGB(168, 85, 247),
-		}
-		for idx, dColor in ipairs(dotColors) do
+		for index = 1, 3 do
 			local dot = Instance.new("TextButton")
-			dot.Name = "Dot" .. idx
+			dot.Name = "Dot" .. index
 			dot.AutoButtonColor = false
 			dot.Text = ""
-			dot.BackgroundColor3 = dColor
+			dot.BackgroundColor3 = theme.dot
 			dot.BorderSizePixel = 0
-			dot.Position = UDim2.new(0, (idx - 1) * 16, 0, 0)
-			dot.Size = UDim2.new(0, 10, 0, 10)
+			dot.Position = UDim2.new(0, d((index - 1) * 18), 0, 0)
+			dot.Size = UDim2.new(0, d(12), 0, d(12))
 			dot.Parent = Dots
 			addCorner(dot, 99)
+
+			dot.MouseEnter:Connect(function()
+				TweenService:Create(dot, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					BackgroundColor3 = theme.accentLight,
+				}):Play()
+			end)
+			dot.MouseLeave:Connect(function()
+				TweenService:Create(dot, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					BackgroundColor3 = theme.dot,
+				}):Play()
+			end)
 		end
 
 		local TextLabel = Instance.new("TextLabel")
@@ -1744,98 +1811,112 @@ do
 		TextLabel.Font = Enum.Font.GothamBold
 		TextLabel.Text = title
 		TextLabel.TextColor3 = theme.textPrimary
-		TextLabel.TextSize = 14
+		TextLabel.TextSize = d(14)
 		TextLabel.TextXAlignment = Enum.TextXAlignment.Left
-		TextLabel.Position = UDim2.new(0, 72, 0, 0)
-		TextLabel.Size = UDim2.new(0.4, 0, 1, 0)
+		TextLabel.Position = UDim2.new(0, d(101), 0, 0)
+		TextLabel.Size = UDim2.new(0, d(120), 1, 0)
 		TextLabel.Parent = Frame
 
 		local Badge = Instance.new("TextLabel")
 		Badge.Name = "Badge"
 		Badge.BackgroundColor3 = theme.accentSoft
-		Badge.BackgroundTransparency = 0.25
+		Badge.BackgroundTransparency = 0.15
 		Badge.Font = Enum.Font.GothamBold
 		Badge.Text = "BSS"
 		Badge.TextColor3 = theme.accentGlow
-		Badge.TextSize = 10
-		Badge.Position = UDim2.new(0, 128, 0.5, -9)
-		Badge.Size = UDim2.new(0, 34, 0, 18)
+		Badge.TextSize = d(10)
+		Badge.Position = UDim2.new(0, d(210), 0.5, -d(9))
+		Badge.Size = UDim2.new(0, d(34), 0, d(18))
 		Badge.Parent = Frame
-		addCorner(Badge, 5)
+		addCorner(Badge, d(6))
 		addStroke(Badge, theme.accent, 1, 0.55)
 
 		local StatusPill = Instance.new("Frame")
 		StatusPill.Name = "StatusPill"
 		StatusPill.BackgroundColor3 = theme.card
 		StatusPill.BorderSizePixel = 0
-		StatusPill.Position = UDim2.new(1, -108, 0.5, -10)
-		StatusPill.Size = UDim2.new(0, 68, 0, 20)
+		StatusPill.Position = UDim2.new(1, -d(27 + 75 + 26 + 10), 0.5, -d(10))
+		StatusPill.Size = UDim2.new(0, d(75), 0, d(20))
 		StatusPill.Parent = Frame
-		addCorner(StatusPill, 6)
+		addCorner(StatusPill, d(7))
 		addStroke(StatusPill, theme.border, 1, 0)
 
 		local StatusDot = Instance.new("Frame")
+		StatusDot.Name = "StatusDot"
 		StatusDot.BackgroundColor3 = theme.accentLight
 		StatusDot.BorderSizePixel = 0
-		StatusDot.Position = UDim2.new(0, 8, 0.5, -3)
-		StatusDot.Size = UDim2.new(0, 6, 0, 6)
+		StatusDot.Position = UDim2.new(0, d(9), 0.5, -d(3))
+		StatusDot.Size = UDim2.new(0, d(6), 0, d(6))
 		StatusDot.Parent = StatusPill
 		addCorner(StatusDot, 99)
 
 		local StatusText = Instance.new("TextLabel")
+		StatusText.Name = "StatusText"
 		StatusText.BackgroundTransparency = 1
 		StatusText.Font = Enum.Font.GothamSemibold
 		StatusText.Text = "Active"
 		StatusText.TextColor3 = theme.textSecondary
-		StatusText.TextSize = 11
+		StatusText.TextSize = d(11)
 		StatusText.TextXAlignment = Enum.TextXAlignment.Left
-		StatusText.Position = UDim2.new(0, 19, 0, 0)
-		StatusText.Size = UDim2.new(1, -22, 1, 0)
+		StatusText.Position = UDim2.new(0, d(20), 0, 0)
+		StatusText.Size = UDim2.new(1, -d(24), 1, 0)
 		StatusText.Parent = StatusPill
 
 		local ImageButton = Instance.new("ImageButton")
 		ImageButton.Name = "Indicator"
 		ImageButton.BackgroundTransparency = 1
 		ImageButton.Image = "https://www.roblox.com/Thumbs/Asset.ashx?width=420&height=420&assetId=4731371541"
-		ImageButton.ImageColor3 = theme.textSecondary
-		ImageButton.Position = UDim2.new(1, -30, 0.5, -9)
+		ImageButton.ImageColor3 = theme.textMuted
+		ImageButton.Position = UDim2.new(1, -d(45), 0.5, -d(9))
 		ImageButton.Rotation = 90
-		ImageButton.Size = UDim2.new(0, 18, 0, 18)
+		ImageButton.Size = UDim2.new(0, d(18), 0, d(18))
 		ImageButton.Parent = Frame
 	end
 
 	-- Sidebar Tab Button template
 	do
 		local TextButton = Instance.new("TextButton")
+		TextButton.Name = "TabButton"
 		TextButton.AutoButtonColor = false
 		TextButton.BackgroundColor3 = theme.accentSoft
 		TextButton.BackgroundTransparency = 1
 		TextButton.BorderSizePixel = 0
-		TextButton.Font = Enum.Font.GothamBold
-		TextButton.TextColor3 = theme.textMuted
-		TextButton.TextSize = 12.5
-		TextButton.TextXAlignment = Enum.TextXAlignment.Left
-		TextButton.Size = UDim2.new(1, 0, 0, 32)
+		TextButton.Text = ""
+		TextButton.Size = UDim2.new(1, 0, 0, L.rowH)
 		uiParts.tabbutton = TextButton
-		addCorner(TextButton, 7)
+		addCorner(TextButton, L.rowR)
 
 		local ActiveBar = Instance.new("Frame")
 		ActiveBar.Name = "ActiveBar"
 		ActiveBar.BackgroundColor3 = theme.accentLight
 		ActiveBar.BorderSizePixel = 0
-		ActiveBar.Position = UDim2.new(0, 0, 0.5, -9)
-		ActiveBar.Size = UDim2.new(0, 3, 0, 18)
+		ActiveBar.Position = UDim2.new(0, -d(6), 0, 0)
+		ActiveBar.Size = UDim2.new(0, d(5), 1, 0)
 		ActiveBar.Visible = false
 		ActiveBar.Parent = TextButton
-		addCorner(ActiveBar, 4)
+		addCorner(ActiveBar, d(4))
+		addGradient(ActiveBar, theme.accent, theme.accentGlow, 90)
 
 		local ImageLabel2 = Instance.new("ImageLabel")
 		ImageLabel2.Name = "TabIcon"
 		ImageLabel2.BackgroundTransparency = 1
 		ImageLabel2.ImageColor3 = theme.textMuted
-		ImageLabel2.Position = UDim2.new(0, 11, 0.5, -8)
-		ImageLabel2.Size = UDim2.new(0, 16, 0, 16)
+		ImageLabel2.Position = UDim2.new(0, L.iconX, 0.5, -L.icon / 2)
+		ImageLabel2.Size = UDim2.new(0, L.icon, 0, L.icon)
 		ImageLabel2.Parent = TextButton
+
+		local Label = Instance.new("TextLabel")
+		Label.Name = "Label"
+		Label.BackgroundTransparency = 1
+		Label.Font = Enum.Font.GothamSemibold
+		Label.Text = ""
+		Label.TextColor3 = theme.textMuted
+		Label.TextSize = L.fontTab
+		Label.TextXAlignment = Enum.TextXAlignment.Left
+		Label.TextTruncate = Enum.TextTruncate.AtEnd
+		Label.Position = UDim2.new(0, L.textX, 0, 0)
+		Label.Size = UDim2.new(1, -(L.textX + d(8)), 1, 0)
+		Label.Parent = TextButton
 	end
 
 	-- Tab column container template
@@ -1843,11 +1924,11 @@ do
 		local Frame3 = Instance.new("Frame")
 		Frame3.BackgroundTransparency = 1
 		Frame3.BorderSizePixel = 0
-		Frame3.Size = UDim2.new(1, -6, 1, 0)
+		Frame3.Size = UDim2.new(1, 0, 1, 0)
 		uiParts.tab = Frame3
 		local UIListLayout = Instance.new("UIListLayout")
 		UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		UIListLayout.Padding = UDim.new(0, 8)
+		UIListLayout.Padding = UDim.new(0, L.gap)
 		UIListLayout.Parent = Frame3
 	end
 
@@ -1856,42 +1937,43 @@ do
 		local Frame4 = Instance.new("Frame")
 		Frame4.Name = "Folder"
 		Frame4.BackgroundColor3 = theme.card
-		Frame4.BackgroundTransparency = 0
+		Frame4.BackgroundTransparency = _G.background and 0.15 or 0
 		Frame4.BorderSizePixel = 0
-		Frame4.Size = UDim2.new(1, 0, 0, 34)
+		Frame4.Size = UDim2.new(1, 0, 0, L.cardHead)
+		Frame4.ClipsDescendants = true
 		uiParts.folder = Frame4
-		addCorner(Frame4, 9)
+		addCorner(Frame4, L.cardR)
 		addStroke(Frame4, theme.border, 1, 0)
 
 		local TextButton2 = Instance.new("TextButton")
+		TextButton2.Name = "TextButton"
 		TextButton2.AutoButtonColor = false
 		TextButton2.BackgroundColor3 = theme.card
 		TextButton2.BackgroundTransparency = 1
 		TextButton2.BorderSizePixel = 0
 		TextButton2.Font = Enum.Font.GothamBold
+		TextButton2.Text = ""
 		TextButton2.TextColor3 = theme.textPrimary
-		TextButton2.TextSize = 13
+		TextButton2.TextSize = L.fontTitle
 		TextButton2.TextXAlignment = Enum.TextXAlignment.Left
-		TextButton2.Size = UDim2.new(1, 0, 0, 34)
+		TextButton2.TextTruncate = Enum.TextTruncate.AtEnd
+		TextButton2.Size = UDim2.new(1, 0, 0, L.cardHead)
 		TextButton2.Parent = Frame4
 
-		local AccentDot = Instance.new("Frame")
-		AccentDot.Name = "AccentDot"
-		AccentDot.BackgroundColor3 = theme.accentLight
-		AccentDot.BorderSizePixel = 0
-		AccentDot.Position = UDim2.new(0, 12, 0.5, -3)
-		AccentDot.Size = UDim2.new(0, 6, 0, 6)
-		AccentDot.Parent = TextButton2
-		addCorner(AccentDot, 99)
+		local Padding = Instance.new("UIPadding")
+		Padding.Name = "Padding"
+		Padding.PaddingLeft = UDim.new(0, L.padCard)
+		Padding.PaddingRight = UDim.new(0, d(40))
+		Padding.Parent = TextButton2
 
 		local ImageLabel3 = Instance.new("ImageLabel")
 		ImageLabel3.Name = "Indicator"
 		ImageLabel3.BackgroundTransparency = 1
 		ImageLabel3.Image = "https://www.roblox.com/Thumbs/Asset.ashx?width=420&height=420&assetId=4731371541"
 		ImageLabel3.ImageColor3 = theme.textMuted
-		ImageLabel3.Position = UDim2.new(1, -28, 0.5, -8)
+		ImageLabel3.Position = UDim2.new(1, -L.padCard - d(14), 0.5, -d(7))
 		ImageLabel3.Rotation = 180
-		ImageLabel3.Size = UDim2.new(0, 16, 0, 16)
+		ImageLabel3.Size = UDim2.new(0, d(14), 0, d(14))
 		ImageLabel3.Parent = TextButton2
 
 		local Frame5 = Instance.new("Frame")
@@ -1899,27 +1981,27 @@ do
 		Frame5.BackgroundTransparency = 1
 		Frame5.BorderSizePixel = 0
 		Frame5.ClipsDescendants = true
-		Frame5.Position = UDim2.new(0, 0, 0, 34)
-		Frame5.Size = UDim2.new(1, 0, 1, -34)
+		Frame5.Position = UDim2.new(0, 0, 0, L.cardHead)
+		Frame5.Size = UDim2.new(1, 0, 1, -L.cardHead)
 		Frame5.Parent = Frame4
 		local UIListLayout2 = Instance.new("UIListLayout")
 		UIListLayout2.SortOrder = Enum.SortOrder.LayoutOrder
-		UIListLayout2.Padding = UDim.new(0, 8)
+		UIListLayout2.Padding = UDim.new(0, L.cardGap)
 		UIListLayout2.Parent = Frame5
 		local UIPadding = Instance.new("UIPadding")
 		UIPadding.Name = "UIPadding"
-		UIPadding.PaddingTop = UDim.new(0, 6)
-		UIPadding.PaddingBottom = UDim.new(0, 10)
-		UIPadding.PaddingLeft = UDim.new(0, 12)
-		UIPadding.PaddingRight = UDim.new(0, 12)
+		UIPadding.PaddingTop = UDim.new(0, d(2))
+		UIPadding.PaddingBottom = UDim.new(0, d(16))
+		UIPadding.PaddingLeft = UDim.new(0, L.padCard)
+		UIPadding.PaddingRight = UDim.new(0, L.padCard)
 		UIPadding.Parent = Frame5
 
 		local Frame6 = Instance.new("Frame")
 		Frame6.Name = "Frame"
 		Frame6.BackgroundColor3 = theme.border
 		Frame6.BorderSizePixel = 0
-		Frame6.Position = UDim2.new(0, 12, 0, 33)
-		Frame6.Size = UDim2.new(1, -24, 0, 1)
+		Frame6.Position = UDim2.new(0, L.padCard, 0, L.cardHead - 1)
+		Frame6.Size = UDim2.new(1, -L.padCard * 2, 0, 1)
 		Frame6.Parent = Frame4
 		Frame6.Visible = false
 	end
@@ -1930,7 +2012,7 @@ do
 		Frame7.Name = "HorizontalAlignment"
 		Frame7.BackgroundTransparency = 1
 		Frame7.BorderSizePixel = 0
-		Frame7.Size = UDim2.new(1, 0, 0, 10)
+		Frame7.Size = UDim2.new(1, 0, 0, d(10))
 		uiParts.ha = Frame7
 	end
 
@@ -1944,10 +2026,11 @@ do
 		TextButton3.ClipsDescendants = true
 		TextButton3.Font = Enum.Font.GothamBold
 		TextButton3.TextColor3 = Color3.new(1, 1, 1)
-		TextButton3.TextSize = 12.5
-		TextButton3.Size = UDim2.new(0, 130, 0, 26)
+		TextButton3.TextSize = L.fontBody
+		TextButton3.Text = ""
+		TextButton3.Size = UDim2.new(0, d(130), 0, L.btnH)
 		uiParts.button = TextButton3
-		addCorner(TextButton3, 6)
+		addCorner(TextButton3, d(8))
 	end
 
 	-- Label template
@@ -1957,8 +2040,10 @@ do
 		TextLabel2.BackgroundTransparency = 1
 		TextLabel2.Font = Enum.Font.GothamSemibold
 		TextLabel2.TextColor3 = theme.textSecondary
-		TextLabel2.TextSize = 12.5
+		TextLabel2.TextSize = L.fontBody
 		TextLabel2.TextXAlignment = Enum.TextXAlignment.Left
+		TextLabel2.TextTruncate = Enum.TextTruncate.AtEnd
+		TextLabel2.Text = ""
 		uiParts.label = TextLabel2
 	end
 
@@ -1968,7 +2053,7 @@ do
 		Frame8.Name = "Switch"
 		Frame8.BackgroundTransparency = 1
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, 0, 0, 22)
+		Frame8.Size = UDim2.new(1, 0, 0, L.switchRow)
 		uiParts.switch = Frame8
 
 		local TextButton3 = Instance.new("TextButton")
@@ -1982,30 +2067,36 @@ do
 		TextButton3.TextTransparency = 1
 		TextButton3.TextColor3 = Color3.new(1, 1, 1)
 		TextButton3.TextSize = 14
-		TextButton3.Position = UDim2.new(0, 0, 0.5, -9)
-		TextButton3.Size = UDim2.new(0, 36, 0, 18)
+		TextButton3.Position = UDim2.new(0, 0, 0.5, -L.switchH / 2)
+		TextButton3.Size = UDim2.new(0, L.switchW, 0, L.switchH)
 		TextButton3.Parent = Frame8
 		addCorner(TextButton3, 99)
+		local gradient = addGradient(TextButton3, theme.accent, theme.accentLight, 0)
+		gradient.Enabled = false
+		addStroke(TextButton3, theme.accent, 1, 0.72)
 
 		local Knob = Instance.new("Frame")
 		Knob.Name = "Knob"
 		Knob.BackgroundColor3 = theme.knobOff
 		Knob.BorderSizePixel = 0
-		Knob.Position = UDim2.new(0, 2, 0.5, -7)
-		Knob.Size = UDim2.new(0, 14, 0, 14)
+		Knob.Position = UDim2.new(0, d(3), 0.5, -L.knob / 2)
+		Knob.Size = UDim2.new(0, L.knob, 0, L.knob)
 		Knob.Parent = TextButton3
 		addCorner(Knob, 99)
+		addStroke(Knob, theme.textPrimary, 1, 0.6)
 
 		local TextLabel3 = Instance.new("TextLabel")
 		TextLabel3.Name = "Title"
 		TextLabel3.BackgroundTransparency = 1
-		TextLabel3.Position = UDim2.new(1, 10, 0, 0)
-		TextLabel3.Size = UDim2.new(0, 210, 1, 0)
+		TextLabel3.Position = UDim2.new(0, L.switchLabelX, 0, 0)
+		TextLabel3.Size = UDim2.new(1, -L.switchLabelX, 1, 0)
 		TextLabel3.Font = Enum.Font.GothamSemibold
 		TextLabel3.TextColor3 = theme.textSecondary
-		TextLabel3.TextSize = 12.5
+		TextLabel3.TextSize = L.fontBody
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
-		TextLabel3.Parent = TextButton3
+		TextLabel3.TextTruncate = Enum.TextTruncate.AtEnd
+		TextLabel3.Text = ""
+		TextLabel3.Parent = Frame8
 	end
 
 	-- TextBox template
@@ -2014,12 +2105,13 @@ do
 		Frame8.Name = "TextBox"
 		Frame8.BackgroundColor3 = theme.input
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, 0, 0, 26)
+		Frame8.Size = UDim2.new(1, 0, 0, L.inputH)
 		uiParts.textbox = Frame8
-		addCorner(Frame8, 6)
+		addCorner(Frame8, d(8))
 		addStroke(Frame8, theme.border, 1, 0)
 
 		local TextBox = Instance.new("TextBox")
+		TextBox.Name = "TextBox"
 		TextBox.BackgroundTransparency = 1
 		TextBox.BorderSizePixel = 0
 		TextBox.Font = Enum.Font.GothamSemibold
@@ -2027,10 +2119,10 @@ do
 		TextBox.PlaceholderColor3 = theme.textMuted
 		TextBox.Text = ""
 		TextBox.TextColor3 = theme.textPrimary
-		TextBox.TextSize = 12.5
+		TextBox.TextSize = L.fontBody
 		TextBox.TextXAlignment = Enum.TextXAlignment.Left
-		TextBox.Position = UDim2.new(0, 10, 0, 0)
-		TextBox.Size = UDim2.new(1, -18, 1, 0)
+		TextBox.Position = UDim2.new(0, d(12), 0, 0)
+		TextBox.Size = UDim2.new(1, -d(24), 1, 0)
 		TextBox.Parent = Frame8
 	end
 
@@ -2040,20 +2132,24 @@ do
 		Frame8.Name = "Dropdown"
 		Frame8.BackgroundTransparency = 1
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, 0, 0, 26)
+		Frame8.Size = UDim2.new(1, 0, 0, L.ddH)
+		Frame8.ClipsDescendants = false
 		uiParts.dropdown = Frame8
 
 		local TextButton3 = Instance.new("TextButton")
+		TextButton3.Name = "TextButton"
 		TextButton3.AutoButtonColor = false
 		TextButton3.BackgroundColor3 = theme.inputAlt
 		TextButton3.BorderSizePixel = 0
 		TextButton3.Font = Enum.Font.GothamSemibold
 		TextButton3.TextColor3 = theme.textPrimary
-		TextButton3.TextSize = 12.5
+		TextButton3.TextSize = L.fontBody
+		TextButton3.Text = ""
 		TextButton3.TextXAlignment = Enum.TextXAlignment.Left
-		TextButton3.Size = UDim2.new(1, 0, 0, 26)
+		TextButton3.TextTruncate = Enum.TextTruncate.AtEnd
+		TextButton3.Size = UDim2.new(1, 0, 0, L.ddH)
 		TextButton3.Parent = Frame8
-		addCorner(TextButton3, 6)
+		addCorner(TextButton3, d(10))
 		addStroke(TextButton3, theme.border, 1, 0)
 
 		local ImageLabel4 = Instance.new("ImageLabel")
@@ -2062,18 +2158,20 @@ do
 		ImageLabel4.Image = "https://www.roblox.com/Thumbs/Asset.ashx?width=420&height=420&assetId=4744658743"
 		ImageLabel4.ImageColor3 = theme.textMuted
 		ImageLabel4.Rotation = -90
-		ImageLabel4.Position = UDim2.new(1, -22, 0.5, -7)
-		ImageLabel4.Size = UDim2.new(0, 14, 0, 14)
+		ImageLabel4.Position = UDim2.new(1, -d(26), 0.5, -d(7))
+		ImageLabel4.Size = UDim2.new(0, d(14), 0, d(14))
 		ImageLabel4.Parent = TextButton3
 
 		local Frame9 = Instance.new("Frame")
 		Frame9.Name = "Box"
 		Frame9.BackgroundColor3 = theme.input
 		Frame9.BorderSizePixel = 0
-		Frame9.Position = UDim2.new(0, 0, 0, 30)
-		Frame9.Size = UDim2.new(1, 0, 1, -30)
+		Frame9.Position = UDim2.new(0, 0, 0, L.ddH + d(4))
+		Frame9.Size = UDim2.new(1, 0, 0, d(0))
+		Frame9.Visible = false
+		Frame9.ZIndex = 5
 		Frame9.Parent = Frame8
-		addCorner(Frame9, 6)
+		addCorner(Frame9, d(10))
 		addStroke(Frame9, theme.border, 1, 0)
 
 		local ScrollingFrame = Instance.new("ScrollingFrame")
@@ -2081,26 +2179,26 @@ do
 		ScrollingFrame.BackgroundTransparency = 1
 		ScrollingFrame.BorderSizePixel = 0
 		ScrollingFrame.CanvasSize = UDim2.new()
-		ScrollingFrame.ScrollBarThickness = 4
+		ScrollingFrame.ScrollBarThickness = d(3)
 		ScrollingFrame.ScrollBarImageColor3 = theme.accentLight
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
 		ScrollingFrame.Size = UDim2.new(1, 0, 1, 0)
 		ScrollingFrame.Parent = Frame9
-		ScrollingFrame.ZIndex = 2
+		ScrollingFrame.ZIndex = 6
 		local UIListLayout3 = Instance.new("UIListLayout")
 		UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-		UIListLayout3.Padding = UDim.new(0, 2)
+		UIListLayout3.Padding = UDim.new(0, d(2))
 		UIListLayout3.Parent = ScrollingFrame
-		addCorner(ScrollingFrame, 6)
+		addCorner(ScrollingFrame, d(10))
 	end
 
-	-- Purple Slider template
+	-- Slider template
 	do
 		local Frame8 = Instance.new("Frame")
 		Frame8.Name = "Slider"
 		Frame8.BackgroundTransparency = 1
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, 0, 0, 36)
+		Frame8.Size = UDim2.new(1, 0, 0, L.sliderH)
 		uiParts.slider = Frame8
 
 		local TextLabel3 = Instance.new("TextLabel")
@@ -2108,10 +2206,12 @@ do
 		TextLabel3.BackgroundTransparency = 1
 		TextLabel3.Font = Enum.Font.GothamSemibold
 		TextLabel3.TextColor3 = theme.textSecondary
-		TextLabel3.TextSize = 12
+		TextLabel3.TextSize = L.fontBody
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
+		TextLabel3.TextTruncate = Enum.TextTruncate.AtEnd
+		TextLabel3.Text = ""
 		TextLabel3.Position = UDim2.new(0, 0, 0, 0)
-		TextLabel3.Size = UDim2.new(0.75, 0, 0, 16)
+		TextLabel3.Size = UDim2.new(0.75, 0, 0, d(17))
 		TextLabel3.Parent = Frame8
 
 		local TextLabel4 = Instance.new("TextLabel")
@@ -2120,29 +2220,41 @@ do
 		TextLabel4.Font = Enum.Font.GothamBold
 		TextLabel4.Text = "0"
 		TextLabel4.TextColor3 = theme.accentGlow
-		TextLabel4.TextSize = 12
+		TextLabel4.TextSize = L.fontBody
 		TextLabel4.TextXAlignment = Enum.TextXAlignment.Right
 		TextLabel4.Position = UDim2.new(0.75, 0, 0, 0)
-		TextLabel4.Size = UDim2.new(0.25, 0, 0, 16)
+		TextLabel4.Size = UDim2.new(0.25, 0, 0, d(17))
 		TextLabel4.Parent = Frame8
 
-		local Track = Instance.new("Frame")
-		Track.Name = "Track"
-		Track.BackgroundColor3 = theme.switchOff
-		Track.BorderSizePixel = 0
-		Track.Position = UDim2.new(0, 0, 0, 22)
-		Track.Size = UDim2.new(1, 0, 0, 5)
-		Track.Parent = Frame8
-		addCorner(Track, 99)
+		local trackY = d(26)
 
-		for t = 1, 4 do
+		local Ticks = Instance.new("Frame")
+		Ticks.Name = "Ticks"
+		Ticks.BackgroundTransparency = 1
+		Ticks.BorderSizePixel = 0
+		Ticks.Position = UDim2.new(0, 0, 0, trackY - d(5))
+		Ticks.Size = UDim2.new(1, 0, 0, d(15))
+		Ticks.Parent = Frame8
+		Ticks.ZIndex = 1
+
+		for tickIndex = 1, 5 do
 			local tick = Instance.new("Frame")
 			tick.BackgroundColor3 = theme.borderLight
 			tick.BorderSizePixel = 0
-			tick.Position = UDim2.new(t * 0.2, 0, 1, 3)
-			tick.Size = UDim2.new(0, 1, 0, 4)
-			tick.Parent = Track
+			tick.Position = UDim2.new(tickIndex / 6, 0, 0, 0)
+			tick.Size = UDim2.new(0, 1, 1, 0)
+			tick.Parent = Ticks
 		end
+
+		local Track = Instance.new("Frame")
+		Track.Name = "Track"
+		Track.BackgroundColor3 = theme.trackEmpty
+		Track.BorderSizePixel = 0
+		Track.Position = UDim2.new(0, 0, 0, trackY)
+		Track.Size = UDim2.new(1, 0, 0, L.trackH)
+		Track.ZIndex = 2
+		Track.Parent = Frame8
+		addCorner(Track, 99)
 
 		local Frame9 = Instance.new("Frame")
 		Frame9.Name = "Indicator"
@@ -2151,6 +2263,7 @@ do
 		Frame9.Size = UDim2.new(0, 0, 1, 0)
 		Frame9.Parent = Track
 		addCorner(Frame9, 99)
+		addGradient(Frame9, theme.accent, theme.accentLight, 0)
 
 		local Thumb = Instance.new("Frame")
 		Thumb.Name = "Thumb"
@@ -2158,32 +2271,32 @@ do
 		Thumb.BorderSizePixel = 0
 		Thumb.AnchorPoint = Vector2.new(0.5, 0.5)
 		Thumb.Position = UDim2.new(1, 0, 0.5, 0)
-		Thumb.Size = UDim2.new(0, 13, 0, 13)
-		Thumb.ZIndex = 2
+		Thumb.Size = UDim2.new(0, L.thumb, 0, L.thumb)
+		Thumb.ZIndex = 3
 		Thumb.Parent = Frame9
 		addCorner(Thumb, 99)
-		addStroke(Thumb, theme.textPrimary, 1.5, 0.15)
+		addStroke(Thumb, theme.textPrimary, d(2), 0.55)
 
 		local TextButton3 = Instance.new("TextButton")
 		TextButton3.Name = "Button"
 		TextButton3.BackgroundTransparency = 1
 		TextButton3.Text = ""
-		TextButton3.Position = UDim2.new(0, 0, 0, 14)
-		TextButton3.Size = UDim2.new(1, 0, 0, 22)
-		TextButton3.ZIndex = 3
+		TextButton3.Position = UDim2.new(0, 0, 0, trackY - d(8))
+		TextButton3.Size = UDim2.new(1, 0, 0, L.trackH + d(16))
+		TextButton3.ZIndex = 4
 		TextButton3.Parent = Frame8
 	end
-
 
 	-- Modal Slider template (direct Indicator child for ui.Modal / ui.AmuletModal)
 	do
 		local Frame8 = Instance.new("Frame")
 		Frame8.Name = "Slider"
-		Frame8.BackgroundColor3 = theme.switchOff
+		Frame8.BackgroundColor3 = theme.input
 		Frame8.BorderSizePixel = 0
-		Frame8.Size = UDim2.new(1, 0, 0, 20)
+		Frame8.Size = UDim2.new(1, 0, 0, d(22))
 		uiParts.modalslider = Frame8
-		addCorner(Frame8, 6)
+		addCorner(Frame8, d(8))
+		addStroke(Frame8, theme.border, 1, 0)
 
 		local TextButton3 = Instance.new("TextButton")
 		TextButton3.Name = "Button"
@@ -2196,19 +2309,21 @@ do
 		Frame9.Name = "Indicator"
 		Frame9.BackgroundColor3 = uicolor
 		Frame9.BorderSizePixel = 0
-		Frame9.Size = UDim2.new(0, 0, 0, 20)
+		Frame9.Size = UDim2.new(0, 0, 0, d(22))
 		Frame9.Parent = Frame8
-		addCorner(Frame9, 6)
+		addCorner(Frame9, d(8))
+		addGradient(Frame9, theme.accent, theme.accentLight, 0)
 
 		local TextLabel3 = Instance.new("TextLabel")
 		TextLabel3.Name = "Title"
 		TextLabel3.BackgroundTransparency = 1
 		TextLabel3.Font = Enum.Font.GothamSemibold
 		TextLabel3.TextColor3 = theme.textPrimary
-		TextLabel3.TextSize = 12
+		TextLabel3.TextSize = L.fontBody
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
-		TextLabel3.Position = UDim2.new(0, 8, 0.5, -10)
-		TextLabel3.Size = UDim2.new(0.7, 0, 0, 20)
+		TextLabel3.Text = ""
+		TextLabel3.Position = UDim2.new(0, d(10), 0.5, -d(11))
+		TextLabel3.Size = UDim2.new(0.7, 0, 0, d(22))
 		TextLabel3.ZIndex = 2
 		TextLabel3.Parent = Frame8
 
@@ -2218,10 +2333,10 @@ do
 		TextLabel4.Font = Enum.Font.GothamBold
 		TextLabel4.Text = "0"
 		TextLabel4.TextColor3 = theme.accentGlow
-		TextLabel4.TextSize = 12
+		TextLabel4.TextSize = L.fontBody
 		TextLabel4.TextXAlignment = Enum.TextXAlignment.Right
-		TextLabel4.Position = UDim2.new(1, -54, 0.5, -10)
-		TextLabel4.Size = UDim2.new(0, 46, 0, 20)
+		TextLabel4.Position = UDim2.new(1, -d(56), 0.5, -d(11))
+		TextLabel4.Size = UDim2.new(0, d(48), 0, d(22))
 		TextLabel4.ZIndex = 2
 		TextLabel4.Parent = Frame8
 	end
@@ -2230,12 +2345,12 @@ do
 	do
 		local Frame8 = Instance.new("Frame")
 		Frame8.Name = "Modal"
-		Frame8.BackgroundColor3 = theme.sidebar
+		Frame8.BackgroundColor3 = theme.card
 		Frame8.BorderSizePixel = 0
-		Frame8.Position = UDim2.new(0.5, -165, 0.06, 0)
-		Frame8.Size = UDim2.new(0, 330, 0.88, 0)
+		Frame8.Position = UDim2.new(0.5, -d(170), 0.06, 0)
+		Frame8.Size = UDim2.new(0, d(340), 0, d(460))
 		uiParts.modal = Frame8
-		addCorner(Frame8, 10)
+		addCorner(Frame8, d(14))
 		addStroke(Frame8, theme.border, 1, 0)
 
 		local ScrollingFrame = Instance.new("ScrollingFrame")
@@ -2244,21 +2359,21 @@ do
 		ScrollingFrame.BackgroundTransparency = 1
 		ScrollingFrame.BorderSizePixel = 0
 		ScrollingFrame.CanvasSize = UDim2.new()
-		ScrollingFrame.ScrollBarThickness = 5
+		ScrollingFrame.ScrollBarThickness = d(4)
 		ScrollingFrame.ScrollBarImageColor3 = theme.accentLight
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-		ScrollingFrame.Size = UDim2.new(1, 0, 1, -42)
+		ScrollingFrame.Size = UDim2.new(1, 0, 1, -d(50))
 		ScrollingFrame.Parent = Frame8
 		local UIListLayout3 = Instance.new("UIListLayout")
 		UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-		UIListLayout3.Padding = UDim.new(0, 14)
+		UIListLayout3.Padding = UDim.new(0, d(10))
 		UIListLayout3.Parent = ScrollingFrame
 		local UIPadding2 = Instance.new("UIPadding")
 		UIPadding2.Name = "UIPadding"
-		UIPadding2.PaddingLeft = UDim.new(0, 14)
-		UIPadding2.PaddingRight = UDim.new(0, 14)
-		UIPadding2.PaddingTop = UDim.new(0, 14)
-		UIPadding2.PaddingBottom = UDim.new(0, 14)
+		UIPadding2.PaddingLeft = UDim.new(0, d(14))
+		UIPadding2.PaddingRight = UDim.new(0, d(14))
+		UIPadding2.PaddingTop = UDim.new(0, d(14))
+		UIPadding2.PaddingBottom = UDim.new(0, d(14))
 		UIPadding2.Parent = ScrollingFrame
 
 		local TextButton3 = Instance.new("TextButton")
@@ -2269,31 +2384,31 @@ do
 		TextButton3.Font = Enum.Font.GothamBold
 		TextButton3.Text = "Close"
 		TextButton3.TextColor3 = Color3.new(1, 1, 1)
-		TextButton3.TextSize = 12.5
-		TextButton3.Position = UDim2.new(0.5, -50, 1, -34)
-		TextButton3.Size = UDim2.new(0, 100, 0, 26)
+		TextButton3.TextSize = L.fontBody
+		TextButton3.Position = UDim2.new(0.5, -d(50), 1, -d(38))
+		TextButton3.Size = UDim2.new(0, d(100), 0, d(28))
 		TextButton3.Parent = Frame8
-		addCorner(TextButton3, 6)
+		addCorner(TextButton3, d(8))
 
 		local Frame9 = Instance.new("Frame")
 		Frame9.Name = "Search"
 		Frame9.BackgroundTransparency = 1
 		Frame9.BorderSizePixel = 0
-		Frame9.Size = UDim2.new(1, 0, 0, 26)
+		Frame9.Size = UDim2.new(1, 0, 0, d(24))
 		Frame9.Parent = ScrollingFrame
 		local TextBox = Instance.new("TextBox")
-		TextBox.BackgroundColor3 = theme.input
+		TextBox.BackgroundColor3 = theme.inputAlt
 		TextBox.BorderSizePixel = 0
 		TextBox.Font = Enum.Font.GothamSemibold
 		TextBox.PlaceholderText = "Search..."
 		TextBox.PlaceholderColor3 = theme.textMuted
 		TextBox.Text = ""
 		TextBox.TextColor3 = theme.textPrimary
-		TextBox.TextSize = 12
-		TextBox.Position = UDim2.new(1, -130, 0, 0)
-		TextBox.Size = UDim2.new(0, 130, 0, 26)
+		TextBox.TextSize = L.fontBody
+		TextBox.Position = UDim2.new(1, -d(140), 0, 0)
+		TextBox.Size = UDim2.new(0, d(140), 0, d(24))
 		TextBox.Parent = Frame9
-		addCorner(TextBox, 6)
+		addCorner(TextBox, d(8))
 		addStroke(TextBox, theme.border, 1, 0)
 
 		local TextLabel3 = Instance.new("TextLabel")
@@ -2301,9 +2416,10 @@ do
 		TextLabel3.BackgroundTransparency = 1
 		TextLabel3.Font = Enum.Font.GothamBold
 		TextLabel3.TextColor3 = theme.textPrimary
-		TextLabel3.TextSize = 16
+		TextLabel3.TextSize = d(15)
 		TextLabel3.TextXAlignment = Enum.TextXAlignment.Left
-		TextLabel3.Size = UDim2.new(1, -135, 0, 26)
+		TextLabel3.Text = ""
+		TextLabel3.Size = UDim2.new(1, -d(150), 0, d(24))
 		TextLabel3.Parent = Frame9
 	end
 
@@ -2322,11 +2438,11 @@ do
 		Frame8.BackgroundTransparency = 0.02
 		Frame8.BorderSizePixel = 0
 		Frame8.ClipsDescendants = true
-		Frame8.Position = UDim2.new(0, isDesktop and 795 or 495, 0, 100)
+		Frame8.Position = UDim2.new(0, L.W + d(14), 0, d(100))
 		Frame8.Size = UDim2.new(0, vector24.X, 0, vector24.Y)
 		Frame8.Visible = false
 		Frame8.Parent = ScreenGui
-		addCorner(Frame8, 10)
+		addCorner(Frame8, L.cardR)
 		addStroke(Frame8, theme.border, 1, 0)
 
 		local ScrollingFrame = Instance.new("ScrollingFrame")
@@ -2335,23 +2451,23 @@ do
 		ScrollingFrame.BorderSizePixel = 0
 		ScrollingFrame.CanvasSize = UDim2.new()
 		ScrollingFrame.ElasticBehavior = Enum.ElasticBehavior.Never
-		ScrollingFrame.ScrollBarThickness = 5
+		ScrollingFrame.ScrollBarThickness = d(4)
 		ScrollingFrame.ScrollBarImageColor3 = theme.accentLight
 		ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.XY
-		ScrollingFrame.Position = UDim2.new(0, 8, 0, titleBarHeight + 6)
-		ScrollingFrame.Size = UDim2.new(1, -16, 1, -(titleBarHeight + 12))
+		ScrollingFrame.Position = UDim2.new(0, d(10), 0, L.title + d(6))
+		ScrollingFrame.Size = UDim2.new(1, -d(20), 1, -(L.title + d(12)))
 		ScrollingFrame.Parent = Frame8
 		local UIListLayout3 = Instance.new("UIListLayout")
 		UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-		UIListLayout3.Padding = UDim.new(0, 4)
+		UIListLayout3.Padding = UDim.new(0, d(4))
 		UIListLayout3.Parent = ScrollingFrame
 
 		local Frame9 = Instance.new("Frame")
 		Frame9.Name = "Resize"
 		Frame9.BackgroundTransparency = 1
 		Frame9.BorderSizePixel = 0
-		Frame9.Position = UDim2.new(1, -20, 1, -20)
-		Frame9.Size = UDim2.new(0, 20, 0, 20)
+		Frame9.Position = UDim2.new(1, -d(20), 1, -d(20))
+		Frame9.Size = UDim2.new(0, d(20), 0, d(20))
 		Frame9.Parent = Frame8
 
 		Frame9.InputBegan:Connect(function(n)
@@ -2380,7 +2496,7 @@ do
 			consoleOpen = not consoleOpen
 			clone.Frame.Visible = consoleOpen
 			TweenService:Create(Frame8, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = consoleOpen and UDim2.new(0, vector24.X, 0, vector24.Y) or UDim2.new(0, vector24.X, 0, titleBarHeight),
+				Size = consoleOpen and UDim2.new(0, vector24.X, 0, vector24.Y) or UDim2.new(0, vector24.X, 0, L.title),
 			}):Play()
 			TweenService:Create(indicator, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = consoleOpen and 90 or 180 }):Play()
 		end)
@@ -2469,11 +2585,11 @@ do
 		ImageButton2.BackgroundTransparency = 0.1
 		ImageButton2.Image = "rbxasset://textures/ui/TopBar/iconBase.png"
 		ImageButton2.ImageTransparency = 1
-		ImageButton2.Position = UDim2.new(0.5, -22, 0, 12)
-		ImageButton2.Size = UDim2.new(0, 44, 0, 44)
+		ImageButton2.Position = UDim2.new(0.5, -d(22), 0, d(12))
+		ImageButton2.Size = UDim2.new(0, d(44), 0, d(44))
 		ImageButton2.Parent = ScreenGui
 		ImageButton2.Visible = false
-		addCorner(ImageButton2, 10)
+		addCorner(ImageButton2, d(12))
 		addStroke(ImageButton2, theme.accent, 1.5, 0.2)
 
 		local ImageLabel4 = Instance.new("ImageLabel")
@@ -2481,8 +2597,8 @@ do
 		ImageLabel4.BackgroundTransparency = 1
 		ImageLabel4.Image = "rbxassetid://120901539385431"
 		ImageLabel4.ImageColor3 = theme.accentLight
-		ImageLabel4.Position = UDim2.new(0, 8, 0, 8)
-		ImageLabel4.Size = UDim2.new(0, 28, 0, 28)
+		ImageLabel4.Position = UDim2.new(0, d(8), 0, d(8))
+		ImageLabel4.Size = UDim2.new(0, d(28), 0, d(28))
 		ImageLabel4.Parent = ImageButton2
 
 		ImageButton2.InputBegan:Connect(function(n)
@@ -2519,7 +2635,7 @@ do
 			visible = not visible
 			clone.Frame.Visible = visible
 			TweenService:Create(ImageLabel, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = visible and UDim2.new(0, vector22.X, 0, vector22.Y) or UDim2.new(0, vector22.X, 0, titleBarHeight),
+				Size = visible and UDim2.new(0, vector22.X, 0, vector22.Y) or UDim2.new(0, vector22.X, 0, L.title),
 			}):Play()
 			TweenService:Create(indicator, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = visible and 90 or 180 }):Play()
 		end
@@ -2540,8 +2656,8 @@ do
 	Frame8.BackgroundColor3 = theme.sidebar
 	Frame8.BackgroundTransparency = _G.background and 0.45 or 0
 	Frame8.BorderSizePixel = 0
-	Frame8.Position = UDim2.new(0, 0, 0, titleBarHeight)
-	Frame8.Size = UDim2.new(0, sidebarWidth, 1, -titleBarHeight)
+	Frame8.Position = UDim2.new(0, 0, 0, L.title)
+	Frame8.Size = UDim2.new(0, L.sidebar, 1, -L.title)
 	Frame8.Parent = ImageLabel
 
 	local SidebarDivider = Instance.new("Frame")
@@ -2559,17 +2675,18 @@ do
 	ScrollingFrame.CanvasSize = UDim2.new()
 	ScrollingFrame.ScrollBarThickness = 0
 	ScrollingFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-	ScrollingFrame.Position = UDim2.new(0, 0, 0, 8)
-	ScrollingFrame.Size = UDim2.new(1, 0, 1, -16)
+	ScrollingFrame.Position = UDim2.new(0, 0, 0, d(14))
+	ScrollingFrame.Size = UDim2.new(1, 0, 1, -d(20))
 	ScrollingFrame.Parent = Frame8
 	local UIPadding2 = Instance.new("UIPadding")
-	UIPadding2.PaddingLeft = UDim.new(0, 10)
-	UIPadding2.PaddingRight = UDim.new(0, 10)
-	UIPadding2.PaddingBottom = UDim.new(0, 10)
+	UIPadding2.PaddingLeft = UDim.new(0, d(6))
+	UIPadding2.PaddingRight = UDim.new(0, d(15))
+	UIPadding2.PaddingTop = UDim.new(0, d(10))
+	UIPadding2.PaddingBottom = UDim.new(0, d(10))
 	UIPadding2.Parent = ScrollingFrame
 	local UIListLayout3 = Instance.new("UIListLayout")
 	UIListLayout3.SortOrder = Enum.SortOrder.LayoutOrder
-	UIListLayout3.Padding = UDim.new(0, 4)
+	UIListLayout3.Padding = UDim.new(0, L.rowGap)
 	UIListLayout3.Parent = ScrollingFrame
 
 	-- Content Top Header Bar (Tab Title + Search Input)
@@ -2577,19 +2694,19 @@ do
 	ContentHeader.Name = "ContentHeader"
 	ContentHeader.BackgroundColor3 = theme.card
 	ContentHeader.BorderSizePixel = 0
-	ContentHeader.Position = UDim2.new(0, sidebarWidth + 14, 0, titleBarHeight + 10)
-	ContentHeader.Size = UDim2.new(1, -(sidebarWidth + 28), 0, headerBarHeight)
+	ContentHeader.Position = UDim2.new(0, contentLeft, 0, L.title + L.headerGap)
+	ContentHeader.Size = UDim2.new(0, contentWidth, 0, L.header)
 	ContentHeader.Parent = ImageLabel
-	addCorner(ContentHeader, 8)
+	addCorner(ContentHeader, L.cardR)
 	addStroke(ContentHeader, theme.border, 1, 0)
 
 	local HeaderIcon = Instance.new("ImageLabel")
 	HeaderIcon.Name = "HeaderIcon"
 	HeaderIcon.BackgroundTransparency = 1
 	HeaderIcon.Image = "rbxassetid://10723415903"
-	HeaderIcon.ImageColor3 = theme.accentLight
-	HeaderIcon.Position = UDim2.new(0, 14, 0.5, -9)
-	HeaderIcon.Size = UDim2.new(0, 18, 0, 18)
+	HeaderIcon.ImageColor3 = theme.textSecondary
+	HeaderIcon.Position = UDim2.new(0, d(12), 0.5, -d(10))
+	HeaderIcon.Size = UDim2.new(0, d(20), 0, d(20))
 	HeaderIcon.Parent = ContentHeader
 
 	local HeaderTitle = Instance.new("TextLabel")
@@ -2598,20 +2715,21 @@ do
 	HeaderTitle.Font = Enum.Font.GothamBold
 	HeaderTitle.Text = "Home"
 	HeaderTitle.TextColor3 = theme.textPrimary
-	HeaderTitle.TextSize = 14
+	HeaderTitle.TextSize = L.fontTitle
 	HeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
-	HeaderTitle.Position = UDim2.new(0, 40, 0, 0)
-	HeaderTitle.Size = UDim2.new(0.45, 0, 1, 0)
+	HeaderTitle.TextTruncate = Enum.TextTruncate.AtEnd
+	HeaderTitle.Position = UDim2.new(0, d(44), 0, 0)
+	HeaderTitle.Size = UDim2.new(1, -d(44) - (isDesktop and d(250) or d(150)), 1, 0)
 	HeaderTitle.Parent = ContentHeader
 
 	local Frame10 = Instance.new("Frame")
 	Frame10.Name = "SearchBox"
 	Frame10.BackgroundColor3 = theme.input
 	Frame10.BorderSizePixel = 0
-	Frame10.Position = UDim2.new(1, isDesktop and -204 or -144, 0.5, -13)
-	Frame10.Size = UDim2.new(0, isDesktop and 192 or 132, 0, 26)
+	Frame10.Position = UDim2.new(1, isDesktop and -d(250) or -d(146), 0.5, -d(17))
+	Frame10.Size = UDim2.new(0, isDesktop and d(240) or d(136), 0, d(34))
 	Frame10.Parent = ContentHeader
-	addCorner(Frame10, 6)
+	addCorner(Frame10, d(10))
 	addStroke(Frame10, theme.border, 1, 0)
 
 	local ImageLabel4 = Instance.new("ImageLabel")
@@ -2619,8 +2737,8 @@ do
 	ImageLabel4.BackgroundTransparency = 1
 	ImageLabel4.Image = "rbxassetid://10734943674"
 	ImageLabel4.ImageColor3 = theme.textMuted
-	ImageLabel4.Position = UDim2.new(0, 8, 0.5, -6)
-	ImageLabel4.Size = UDim2.new(0, 12, 0, 12)
+	ImageLabel4.Position = UDim2.new(0, d(11), 0.5, -d(8))
+	ImageLabel4.Size = UDim2.new(0, d(16), 0, d(16))
 	ImageLabel4.Parent = Frame10
 
 	local TextBox = Instance.new("TextBox")
@@ -2630,10 +2748,10 @@ do
 	TextBox.PlaceholderColor3 = theme.textMuted
 	TextBox.Text = ""
 	TextBox.TextColor3 = theme.textPrimary
-	TextBox.TextSize = 12
+	TextBox.TextSize = L.fontBody
 	TextBox.TextXAlignment = Enum.TextXAlignment.Left
-	TextBox.Position = UDim2.new(0, 26, 0, 0)
-	TextBox.Size = UDim2.new(1, -32, 1, 0)
+	TextBox.Position = UDim2.new(0, d(34), 0, 0)
+	TextBox.Size = UDim2.new(1, -d(42), 1, 0)
 	TextBox.Parent = Frame10
 
 	-- Resize Handle
@@ -2641,8 +2759,8 @@ do
 	Frame9.Name = "Resize"
 	Frame9.BackgroundTransparency = 1
 	Frame9.BorderSizePixel = 0
-	Frame9.Position = UDim2.new(1, -20, 1, -20)
-	Frame9.Size = UDim2.new(0, 20, 0, 20)
+	Frame9.Position = UDim2.new(1, -d(20), 1, -d(20))
+	Frame9.Size = UDim2.new(0, d(20), 0, d(20))
 	Frame9.Parent = ImageLabel
 	Frame9.ZIndex = 2
 
@@ -2653,6 +2771,156 @@ do
 		end
 	end)
 
+	-- Session Footer Card
+	if L.footer > 0 then
+		local Footer = Instance.new("Frame")
+		Footer.Name = "Footer"
+		Footer.BackgroundColor3 = theme.card
+		Footer.BorderSizePixel = 0
+		Footer.Position = UDim2.new(0, contentLeft, 1, -(L.footer + L.footerBottom))
+		Footer.Size = UDim2.new(0, contentWidth, 0, L.footer)
+		Footer.Parent = ImageLabel
+		addCorner(Footer, L.cardR)
+		addStroke(Footer, theme.border, 1, 0)
+
+		local footerPad = d(15)
+		local legendWidth = d(112)
+
+		local FooterTitle = Instance.new("TextLabel")
+		FooterTitle.Name = "FooterTitle"
+		FooterTitle.BackgroundTransparency = 1
+		FooterTitle.Font = Enum.Font.GothamBold
+		FooterTitle.Text = "Session"
+		FooterTitle.TextColor3 = theme.textPrimary
+		FooterTitle.TextSize = L.fontSmall
+		FooterTitle.TextXAlignment = Enum.TextXAlignment.Left
+		FooterTitle.Position = UDim2.new(0, footerPad, 0, d(12))
+		FooterTitle.Size = UDim2.new(0, d(80), 0, d(14))
+		FooterTitle.Parent = Footer
+
+		local FooterStatus = Instance.new("TextLabel")
+		FooterStatus.Name = "FooterStatus"
+		FooterStatus.BackgroundTransparency = 1
+		FooterStatus.Font = Enum.Font.GothamSemibold
+		FooterStatus.Text = "Idle"
+		FooterStatus.TextColor3 = theme.textMuted
+		FooterStatus.TextSize = L.fontSmall
+		FooterStatus.TextXAlignment = Enum.TextXAlignment.Left
+		FooterStatus.Position = UDim2.new(0, footerPad + d(80), 0, d(12))
+		FooterStatus.Size = UDim2.new(0, d(120), 0, d(14))
+		FooterStatus.Parent = Footer
+
+		local trackWidth = contentWidth - footerPad - (legendWidth * 2 + d(30)) - footerPad
+
+		local ProgressTrack = Instance.new("Frame")
+		ProgressTrack.Name = "ProgressTrack"
+		ProgressTrack.BackgroundColor3 = theme.trackEmpty
+		ProgressTrack.BorderSizePixel = 0
+		ProgressTrack.Position = UDim2.new(0, footerPad, 1, -d(29))
+		ProgressTrack.Size = UDim2.new(0, trackWidth, 0, d(9))
+		ProgressTrack.Parent = Footer
+		addCorner(ProgressTrack, 99)
+
+		local ProgressFill = Instance.new("Frame")
+		ProgressFill.Name = "ProgressFill"
+		ProgressFill.BackgroundTransparency = 1
+		ProgressFill.BorderSizePixel = 0
+		ProgressFill.Size = UDim2.new(0, 0, 1, 0)
+		ProgressFill.ClipsDescendants = true
+		ProgressFill.Parent = ProgressTrack
+		addCorner(ProgressFill, 99)
+
+		local progressGradient = addGradient(ProgressFill, theme.accent, theme.accentGlow, 0)
+		progressGradient.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.24, 0),
+			NumberSequenceKeypoint.new(0.24, 1),
+			NumberSequenceKeypoint.new(0.26, 1),
+			NumberSequenceKeypoint.new(0.26, 0),
+			NumberSequenceKeypoint.new(0.49, 0),
+			NumberSequenceKeypoint.new(0.49, 1),
+			NumberSequenceKeypoint.new(0.51, 1),
+			NumberSequenceKeypoint.new(0.51, 0),
+			NumberSequenceKeypoint.new(0.74, 0),
+			NumberSequenceKeypoint.new(0.74, 1),
+			NumberSequenceKeypoint.new(0.76, 1),
+			NumberSequenceKeypoint.new(0.76, 0),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+
+		local function addLegend(name, offsetX)
+			local dot = Instance.new("Frame")
+			dot.Name = name .. "Dot"
+			dot.BackgroundColor3 = theme.accentLight
+			dot.BorderSizePixel = 0
+			dot.Position = UDim2.new(1, -offsetX - legendWidth, 1, -d(30))
+			dot.Size = UDim2.new(0, d(9), 0, d(9))
+			dot.Parent = Footer
+			addCorner(dot, 99)
+
+			local label = Instance.new("TextLabel")
+			label.Name = name .. "Label"
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.GothamSemibold
+			label.Text = name
+			label.TextColor3 = theme.textSecondary
+			label.TextSize = L.fontSmall
+			label.TextXAlignment = Enum.TextXAlignment.Left
+			label.TextTruncate = Enum.TextTruncate.AtEnd
+			label.Position = UDim2.new(1, -offsetX - legendWidth + d(14), 1, -d(33))
+			label.Size = UDim2.new(0, legendWidth - d(16), 0, d(14))
+			label.Parent = Footer
+			return label
+		end
+
+		local uptimeLegend = addLegend("Uptime", footerPad)
+		local honeyLegend = addLegend("Honey/hr", footerPad + legendWidth + d(14))
+
+		local function formatClock(seconds)
+			seconds = math.max(seconds, 0)
+			return string.format("%02d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), math.floor(seconds % 60))
+		end
+
+		local function formatCompact(value)
+			value = tonumber(value) or 0
+			if value >= 1e12 then
+				return string.format("%.2fT", value / 1e12)
+			elseif value >= 1e9 then
+				return string.format("%.2fB", value / 1e9)
+			elseif value >= 1e6 then
+				return string.format("%.2fM", value / 1e6)
+			elseif value >= 1e3 then
+				return string.format("%.1fK", value / 1e3)
+			end
+			return tostring(math.floor(value))
+		end
+
+		local function refreshFooter()
+			local elapsed = (state and state.start) and (os.clock() - state.start) or 0
+			local honey = 0
+			local ok, stats = pcall(function()
+				return localPlayer.CoreStats.Honey.Value
+			end)
+			if ok and stats then
+				honey = stats - ((state and state.honeyatstart) or 0)
+			end
+			local perHour = elapsed > 0 and honey / elapsed * 3600 or 0
+			local ratio = math.clamp((elapsed % 3600) / 3600, 0, 1)
+			uptimeLegend.Text = "Uptime " .. formatClock(elapsed)
+			honeyLegend.Text = "Honey/hr " .. formatCompact(perHour)
+			TweenService:Create(ProgressFill, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = UDim2.new(ratio, 0, 1, 0),
+			}):Play()
+		end
+
+		refreshFooter()
+		task.spawn(function()
+			while task.wait(1) do
+				pcall(refreshFooter)
+			end
+		end)
+	end
+
 	-- Functional Search across Sidebar Tabs & Active Tab Controls
 	TextBox.Changed:Connect(function(prop)
 		if prop ~= "Text" then return end
@@ -2660,7 +2928,9 @@ do
 		if #query > 0 and query ~= "search..." then
 			for _, child in ipairs(ScrollingFrame:GetChildren()) do
 				if child:IsA("TextButton") then
-					child.Visible = string.find(string.lower(child.Text), query, 1, true) ~= nil
+					local label = child:FindFirstChild("Label")
+					local text = label and label.Text or child.Text
+					child.Visible = string.find(string.lower(text), query, 1, true) ~= nil
 				end
 			end
 			for _, fieldClone in pairs(fieldClones) do
@@ -2689,7 +2959,8 @@ do
 
 	ui.AddTab = function(tabName, image, twoColumn, v71)
 		local clone = uiParts.tabbutton:Clone()
-		clone.Text = "         " .. tabName
+		clone.Text = ""
+		clone.Label.Text = tabName
 		clone.Parent = ScrollingFrame
 		clone.TabIcon.Image = image
 
@@ -2704,8 +2975,8 @@ do
 		ScrollingFrame2.ScrollBarImageTransparency = 0.35
 		ScrollingFrame2.ScrollingDirection = Enum.ScrollingDirection.Y
 		ScrollingFrame2.VerticalScrollBarInset = Enum.ScrollBarInset.None
-		ScrollingFrame2.Position = UDim2.new(0, sidebarWidth + 14, 0, contentTopOffset)
-		ScrollingFrame2.Size = UDim2.new(1, -(sidebarWidth + 22), 1, -(contentTopOffset + 8))
+		ScrollingFrame2.Position = UDim2.new(0, contentLeft, 0, contentTopOffset)
+		ScrollingFrame2.Size = UDim2.new(0, contentWidth, 0, contentHeight)
 		uiParts[tabName] = ScrollingFrame2
 
 		local UIPadding3 = Instance.new("UIPadding")
@@ -2731,10 +3002,11 @@ do
 			ScrollingFrame3.ScrollingDirection = Enum.ScrollingDirection.Y
 			ScrollingFrame3.VerticalScrollBarInset = Enum.ScrollBarInset.None
 
-			local halfExpr = (sidebarWidth + 14) / 2
-			ScrollingFrame2.Size = UDim2.new(0.5, -halfExpr - 4, 1, -(contentTopOffset + 8))
-			ScrollingFrame3.Position = UDim2.new(0.5, halfExpr - 4, 0, contentTopOffset)
-			ScrollingFrame3.Size = UDim2.new(0.5, -halfExpr - 10, 1, -(contentTopOffset + 8))
+			local columnGap = d(16)
+			local columnWidth = math.floor((contentWidth - columnGap) / 2)
+			ScrollingFrame2.Size = UDim2.new(0, columnWidth, 0, contentHeight)
+			ScrollingFrame3.Position = UDim2.new(0, contentLeft + columnWidth + columnGap, 0, contentTopOffset)
+			ScrollingFrame3.Size = UDim2.new(0, columnWidth, 0, contentHeight)
 
 			local UIPadding4 = Instance.new("UIPadding")
 			UIPadding4.PaddingBottom = UDim.new(0, 10)
@@ -2747,11 +3019,16 @@ do
 		local function setTabVisual(btn, active)
 			local bar = btn:FindFirstChild("ActiveBar")
 			local icon = btn:FindFirstChild("TabIcon")
+			local label = btn:FindFirstChild("Label")
 			if bar then bar.Visible = active end
 			TweenService:Create(btn, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = active and 0.25 or 1,
-				TextColor3 = active and theme.textPrimary or theme.textMuted,
+				BackgroundTransparency = active and 0.12 or 1,
 			}):Play()
+			if label then
+				TweenService:Create(label, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					TextColor3 = active and theme.textPrimary or theme.textMuted,
+				}):Play()
+			end
 			if icon then
 				TweenService:Create(icon, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					ImageColor3 = active and theme.accentLight or theme.textMuted,
@@ -2762,7 +3039,9 @@ do
 		clone.MouseEnter:Connect(function()
 			if activeTabButton ~= clone then
 				TweenService:Create(clone, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-					BackgroundTransparency = 0.72,
+					BackgroundTransparency = 0.82,
+				}):Play()
+				TweenService:Create(clone.Label, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					TextColor3 = theme.textSecondary,
 				}):Play()
 			end
@@ -2772,6 +3051,8 @@ do
 			if activeTabButton ~= clone then
 				TweenService:Create(clone, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					BackgroundTransparency = 1,
+				}):Play()
+				TweenService:Create(clone.Label, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 					TextColor3 = theme.textMuted,
 				}):Play()
 			end
@@ -2821,7 +3102,14 @@ do
 			local textButton = clone4.TextButton
 			local box = clone4.Box
 
-			textButton.Text = "       " .. folderName
+			local ddHeight = L.ddH
+			local ddOffset = L.ddH + d(4)
+			local ddItem = L.ddItem
+			local ddMax = d(196)
+			local cardHead = L.cardHead
+			local cardGap = L.cardGap
+
+			textButton.Label.Text = folderName
 			clone4.Parent = isDesktop and useRightColumn and clone2 or clone3
 
 			local function ensureOpen()
