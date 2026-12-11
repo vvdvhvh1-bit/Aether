@@ -106,6 +106,7 @@ end
 
 --==== AETHER: в клоне нет Player.SpawnPos — создаём локальную замену ====--
 warn("[Aether] stage: services + RS proxy ready | Events =", tostring(ReplicatedStorage.Events), "| Gui =", tostring(ReplicatedStorage.Gui))
+local isClonePlace = game.PlaceId == 78788489899534
 if not localPlayer:FindFirstChild("SpawnPos") then
 	local spawnProxy = Instance.new("ObjectValue")
 	spawnProxy.Name = "SpawnPos"
@@ -159,11 +160,12 @@ do
 		if gui and (not msg or not msg.Visible) then
 			break
 		end
-		if os.clock() - waitStart > 25 then
+		if os.clock() - waitStart > 5 then
 			break
 		end
 		RunService.Heartbeat:Wait()
 	end
+	warn("[Aether] stage: loading wait done in " .. string.format("%.1f", os.clock() - waitStart) .. "s")
 end
 
 local userIdFlags = {
@@ -1664,6 +1666,7 @@ do
 	ScreenGui.Parent = gethui and gethui() or getService("CoreGui")
 	_G.aether = ScreenGui
 	_G.atlas = ScreenGui
+	warn("[Aether] stage: ui created")
 
 	local visible = true
 	local fieldClones = {}
@@ -43254,7 +43257,7 @@ do
 			return
 		end
 
-		local claimDeadline = os.clock() + 25
+		local claimDeadline = os.clock() + 12
 		while not localPlayer:FindFirstChild("Honeycomb") and cfg and os.clock() < claimDeadline do
 			if not RunService.Heartbeat:Wait() then
 				break
@@ -64671,6 +64674,7 @@ if isfile("aetherplanters-" .. localPlayer.Name .. ".json") then
 	end
 end
 
+warn("[Aether] stage: setup begin")
 local setupAttempts = 0
 local setupOk = false
 
@@ -64696,13 +64700,14 @@ if not setupOk then
 	StarterGui:SetCore("SendNotification", { Title = "Aether", Text = "Setup failed - see F9 console", Duration = 15 })
 	return
 end
+warn("[Aether] stage: setup ok")
 
 do
 	local playerStats = gameApi:Cache()
 	local userId = playerStats and playerStats.UserId
 	local loadTime = playerStats and playerStats.LoadTime
-	local statsOk = not (not userId or tonumber(tostring(userId)) ~= userId or not (not (userId <= 0) and not (not loadTime or tonumber(tostring(loadTime)) ~= loadTime or not (not (loadTime < 1.7e9) and not (loadTime > 2e9 or not (not isfunctionhooked(os.time) and not isfunctionhooked(os.date) and not isfunctionhooked(gameApi.ClientStatCache.Get)))))))
-	warn("[Aether] stage: stats | type =", typeof(playerStats), "| userId =", tostring(userId), "| loadTime =", tostring(loadTime), "| ok =", tostring(statsOk))
+	local statsOk = isClonePlace or not (not userId or tonumber(tostring(userId)) ~= userId or not (not (userId <= 0) and not (not loadTime or tonumber(tostring(loadTime)) ~= loadTime or not (not (loadTime < 1.7e9) and not (loadTime > 2e9 or not (not isfunctionhooked(os.time) and not isfunctionhooked(os.date) and not isfunctionhooked(gameApi.ClientStatCache.Get)))))))
+	warn("[Aether] stage: stats | type =", typeof(playerStats), "| userId =", tostring(userId), "| loadTime =", tostring(loadTime), "| ok =", tostring(statsOk), isClonePlace and "(clone: bypassed)" or "")
 	if not statsOk then
 		warn("[Aether] stats check failed -> features will NOT be built")
 		return
@@ -64884,7 +64889,7 @@ do
 		LPH_CRASH()
 	end
 
-	local gatePass = not (userFlag == false or not localPlayer.UserId or not (not (localPlayer.UserId <= 0) and userId == localPlayer.UserId))
+	local gatePass = isClonePlace or not (userFlag == false or not localPlayer.UserId or not (not (localPlayer.UserId <= 0) and userId == localPlayer.UserId))
 	warn("[Aether] stage: gate | pass =", tostring(gatePass), "| userFlag =", tostring(userFlag), "| statsUserId =", tostring(userId), "| myUserId =", tostring(localPlayer.UserId))
 	if gatePass then
 		local userId2 = localPlayer.UserId
