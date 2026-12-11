@@ -24,8 +24,99 @@ local VirtualUser = getService("VirtualUser")
 local RunService = getService("RunService")
 local Lighting = getService("Lighting")
 
-while not localPlayer.PlayerGui:FindFirstChild("LoadingScreenGui") or localPlayer.PlayerGui.LoadingScreenGui.LoadingMessage.Visible do
-	RunService.Heartbeat:Wait()
+--==== AETHER: совместимость с клоном BSS (другая раскладка ReplicatedStorage) ====--
+do
+	local rawRS = ReplicatedStorage
+	local clonePaths = {
+		Events = "Shared.Network.Events",
+		Badges = "Game.Progression.Badges",
+		ItemPackages = "Game.ItemsAndEconomy.ItemPackages",
+		ClientStatCache = "Client.Systems.ClientStatCache",
+		StickerStack = "Game.Cosmetics.StickerStack",
+		Quests = "Game.Progression.Quests",
+		LocalPlanters = "Client.Systems.LocalPlanters",
+		MemoryMatchManager = "Game.ItemsAndEconomy.MemoryMatchManager",
+		ClientMonsterTools = "Client.Systems.ClientMonsterTools",
+		GateManager = "Game.WorldAndToys.GateManager",
+		BlenderRecipes = "Game.ItemsAndEconomy.BlenderRecipes",
+		EggTypes = "Game.ItemsAndEconomy.EggTypes",
+		StatReqs = "Game.Progression.StatReqs",
+		Amulets = "Game.Equipment.Amulets",
+		StatModifiers = "Game.Progression.StatModifiers",
+		WaxTypes = "Game.ItemsAndEconomy.WaxTypes",
+		CollectiblesAnimator = "Client.Animation.CollectiblesAnimator",
+		LocalAmulets = "Client.Systems.LocalAmulets",
+		LocalFX = "Client.Effects.LocalFX",
+		LocalFlyingEntity = "Client.Animation.LocalFlyingEntity",
+		DupedTokensAnimator = "Client.Animation.DupedTokensAnimator",
+		PlanterTypes = "Game.ItemsAndEconomy.PlanterTypes",
+		BeeModels = "Assets.BeeModels",
+		Activatables = "Game.WorldAndToys.Activatables",
+		Collectors = "Game.Equipment.Collectors",
+		ShopTools = "Game.WorldAndToys.ShopTools",
+		Stickers = "Game.Cosmetics.Stickers",
+		Gui = "Client.Gui.Gui",
+		BeeStats = "Game.BeesAndHive.BeeStats",
+		ClientScripts = "Client.Systems.ClientScripts",
+	}
+
+	local resolved = {}
+
+	local function resolvePath(path)
+		local node = rawRS
+		for part in string.gmatch(path, "[^%.]+") do
+			if not node then
+				return nil
+			end
+			local ok, child = pcall(function()
+				return node:FindFirstChild(part)
+			end)
+			node = ok and child or nil
+		end
+		return node
+	end
+
+	ReplicatedStorage = setmetatable({}, {
+		__index = function(_, key)
+			local cached = resolved[key]
+			if cached ~= nil then
+				return cached or nil
+			end
+
+			local target = nil
+			local clonePath = clonePaths[key]
+			if clonePath then
+				target = resolvePath(clonePath)
+			end
+			if not target then
+				local ok, direct = pcall(function()
+					return rawRS[key]
+				end)
+				if ok then
+					target = direct
+				end
+			end
+
+			resolved[key] = target or false
+			return target
+		end,
+	})
+end
+
+-- ждём экран загрузки BSS, но не виснем навсегда в клоне, где его может не быть
+do
+	local waitStart = os.clock()
+	while true do
+		local gui = localPlayer.PlayerGui:FindFirstChild("LoadingScreenGui")
+		local msg = gui and gui:FindFirstChild("LoadingMessage")
+		if gui and (not msg or not msg.Visible) then
+			break
+		end
+		if os.clock() - waitStart > 25 then
+			break
+		end
+		RunService.Heartbeat:Wait()
+	end
 end
 
 local userIdFlags = {
@@ -742,21 +833,34 @@ local logger = {}
 local monsterSpawners = {}
 local gameApi = {}
 
-for _, child in ipairs(workspace.MonsterSpawners:GetChildren()) do
-	monsterSpawners[child.Name] = { MonsterType = child.MonsterType.Value, Position = child.Position, Name = child.Name }
+for _, child in ipairs((workspace:FindFirstChild("MonsterSpawners") and workspace.MonsterSpawners:GetChildren()) or {}) do
+	pcall(function()
+		monsterSpawners[child.Name] = { MonsterType = child.MonsterType.Value, Position = child.Position, Name = child.Name }
 
-	if not child:FindFirstChild("Attachment") then
-		monsterSpawners[child.Name].timer = child.TimerAttachment.TimerGui.TimerLabel
-	else
-		monsterSpawners[child.Name].timer = child.Attachment.TimerGui.TimerLabel
+		if not child:FindFirstChild("Attachment") then
+			monsterSpawners[child.Name].timer = child.TimerAttachment.TimerGui.TimerLabel
+		else
+			monsterSpawners[child.Name].timer = child.Attachment.TimerGui.TimerLabel
+		end
+	end)
+end
+
+local function safeGuiChild(...)
+	local node = localPlayer.PlayerGui
+	for _, name in ipairs({ ... }) do
+		if not node then
+			return nil
+		end
+		node = node:FindFirstChild(name)
 	end
+	return node
 end
 
 local gameGui = {
-	RBChallenge = localPlayer.PlayerGui.ScreenGui.ChallengeInfo.RBChallengeInfo,
-	ActivateButton = localPlayer.PlayerGui.ScreenGui.ActivateButton,
-	MinigameLayer = localPlayer.PlayerGui.ScreenGui.MinigameLayer,
-	Dialog = localPlayer.PlayerGui.ScreenGui.NPC,
+	RBChallenge = safeGuiChild("ScreenGui", "ChallengeInfo", "RBChallengeInfo") or Instance.new("Frame"),
+	ActivateButton = safeGuiChild("ScreenGui", "ActivateButton") or Instance.new("Frame"),
+	MinigameLayer = safeGuiChild("ScreenGui", "MinigameLayer") or Instance.new("Frame"),
+	Dialog = safeGuiChild("ScreenGui", "NPC") or Instance.new("ImageLabel"),
 }
 
 local planterInfo = {
@@ -1172,10 +1276,10 @@ gameApi.Setup = function(api)
 	api.EggTypes = require(ReplicatedStorage.EggTypes).GetTypes
 	api.StatReqs = require(ReplicatedStorage.StatReqs).Check
 	api.BeeMutations = require(ReplicatedStorage.BeeStats.BeeMutations)
-	api.Amulets = require(game.ReplicatedStorage.Amulets).ModsDescription
+	api.Amulets = require(ReplicatedStorage.Amulets).ModsDescription
 	api.StatModifiers = require(ReplicatedStorage.StatModifiers).Description
 	api.BeeStatMods = require(ReplicatedStorage.BeeStats.BeeStatMods).GetType
-	api.WaxTypes = require(game.ReplicatedStorage.WaxTypes).ByID
+	api.WaxTypes = require(ReplicatedStorage.WaxTypes).ByID
 	local activatables = ReplicatedStorage.Activatables
 	api.Hives = require(activatables.Hives).ButtonEffect
 	api.NPCs = require(activatables.NPCs).ButtonEffect
