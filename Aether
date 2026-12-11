@@ -103,7 +103,52 @@ do
 	})
 end
 
--- ждём экран загрузки BSS, но не виснем навсегда в клоне, где его может не быть
+--==== AETHER: в клоне нет Player.SpawnPos — создаём локальную замену ====--
+if not localPlayer:FindFirstChild("SpawnPos") then
+	local spawnProxy = Instance.new("ObjectValue")
+	spawnProxy.Name = "SpawnPos"
+
+	local spawnAnchor = Instance.new("Part")
+	spawnAnchor.Name = "AetherSpawnAnchor"
+	spawnAnchor.Anchored = true
+	spawnAnchor.CanCollide = false
+	spawnAnchor.CanTouch = false
+	spawnAnchor.CanQuery = false
+	spawnAnchor.Transparency = 1
+	spawnAnchor.Size = Vector3.new(1, 1, 1)
+	spawnAnchor.Parent = workspace
+
+	spawnProxy.Value = spawnAnchor
+	spawnProxy.Parent = localPlayer
+
+	local function refreshSpawnAnchor()
+		local hiveObject = localPlayer:FindFirstChild("Honeycomb")
+		local hiveModel = hiveObject and hiveObject.Value
+		if hiveModel then
+			local ok, hivePos = pcall(function()
+				return hiveModel.Position
+			end)
+			if ok and hivePos then
+				spawnAnchor.Position = hivePos
+				return
+			end
+		end
+
+		local character = localPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			spawnAnchor.Position = root.Position
+		end
+	end
+
+	pcall(refreshSpawnAnchor)
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			pcall(refreshSpawnAnchor)
+		end
+	end)
+end
 do
 	local waitStart = os.clock()
 	while true do
@@ -5756,6 +5801,7 @@ do
 		local rbc = cfg.rbc
 
 		for _, fieldName in ipairs({ "Blue Flower Field", "Clover Field", "Dandelion Field", "Sunflower Field", "Mushroom Field" }) do
+			if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 			availableFields[fieldName] = true
 
 			if fieldName ~= "Clover Field" then
@@ -5775,6 +5821,7 @@ do
 
 		if bees >= 5 then
 			for _, fieldName in ipairs({ "Bamboo Field", "Spider Field", "Strawberry Field" }) do
+				if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 				availableFields[fieldName] = true
 				local flowerZone = workspace.FlowerZones[fieldName]
 
@@ -5792,6 +5839,7 @@ do
 
 		if bees >= 10 then
 			for _, fieldName in ipairs({ "Pineapple Patch", "Stump Field" }) do
+				if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 				availableFields[fieldName] = true
 				local flowerZone = workspace.FlowerZones[fieldName]
 
@@ -5809,6 +5857,7 @@ do
 
 		if bees >= 15 then
 			for _, fieldName in ipairs({ "Pine Tree Forest", "Rose Field", "Cactus Field", "Pumpkin Patch" }) do
+				if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 				availableFields[fieldName] = true
 
 				if fieldName ~= "Cactus Field" then
@@ -5829,12 +5878,14 @@ do
 
 		if bees >= 25 then
 			for _, fieldName in ipairs({ "Mountain Top Field" }) do
+				if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 				availableFields[fieldName] = true
 			end
 		end
 
 		if bees == 35 then
 			for _, fieldName in ipairs({ "Coconut Field", "Pepper Patch" }) do
+				if not workspace.FlowerZones:FindFirstChild(fieldName) then continue end
 				availableFields[fieldName] = true
 				local flowerZone = workspace.FlowerZones[fieldName]
 
@@ -5862,7 +5913,9 @@ do
 					return fieldA.bees > fieldB.bees
 				end)
 
-				autoquest["best" .. colorName .. "field"] = fieldList[1].name
+				if fieldList[1] then
+					autoquest["best" .. colorName .. "field"] = fieldList[1].name
+				end
 			end
 
 			if not (not forceUpdate and not (not rbc["best" .. colorName .. "field"] or not availableFields[rbc["best" .. colorName .. "field"]])) then
@@ -5876,7 +5929,9 @@ do
 					return fieldA.bees > fieldB.bees
 				end)
 
-				rbc["best" .. colorName .. "field"] = fieldList[1].name
+				if fieldList[1] then
+					rbc["best" .. colorName .. "field"] = fieldList[1].name
+				end
 			end
 		end
 	end
@@ -43160,10 +43215,13 @@ do
 
 	local function claimHiveSlot(slotIndex)
 		local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
+		local hiveOwner = hive and hive:FindFirstChild("Owner")
+		local pathArrow = hive and hive:FindFirstChild("patharrow")
+		local pathBase = pathArrow and pathArrow:FindFirstChild("Base")
 
-		if not (not hive or hive.Owner.Value) then
+		if hive and pathBase and not (hiveOwner and hiveOwner.Value) then
 			for i = 1, 4 do
-				if pcall(goTo, hive.patharrow.Base.Position, "Hive") then
+				if pcall(goTo, pathBase.Position, "Hive") then
 					break
 				end
 
@@ -43190,7 +43248,8 @@ do
 			return
 		end
 
-		while not localPlayer:FindFirstChild("Honeycomb") and cfg do
+		local claimDeadline = os.clock() + 25
+		while not localPlayer:FindFirstChild("Honeycomb") and cfg and os.clock() < claimDeadline do
 			if not RunService.Heartbeat:Wait() then
 				break
 			end
@@ -43218,14 +43277,35 @@ do
 			end
 		end
 
-		while localPlayer.SpawnPos.Value.Position.Y < 0 do
+		local spawnWaitStart = os.clock()
+		while localPlayer.SpawnPos and localPlayer.SpawnPos.Value and localPlayer.SpawnPos.Value.Position.Y < 0
+			and os.clock() - spawnWaitStart < 10 do
 			RunService.Heartbeat:Wait()
 		end
 
 		if not cfg then
 			return
 		end
-		state.hive = localPlayer.Honeycomb.Value
+
+		local hiveObject = localPlayer:FindFirstChild("Honeycomb")
+		local hiveModel = hiveObject and hiveObject.Value
+		if not hiveModel then
+			local honeycombs = workspace:FindFirstChild("Honeycombs")
+			for _, hiveCandidate in ipairs(honeycombs and honeycombs:GetChildren() or {}) do
+				local hiveOwner = hiveCandidate:FindFirstChild("Owner")
+				if hiveOwner and hiveOwner.Value == localPlayer then
+					hiveModel = hiveCandidate
+					break
+				end
+			end
+		end
+		if not hiveModel then
+			state.bees = 0
+			return
+		end
+		state.hive = hiveModel
+		state.bees = 0
+		pcall(function()
 		local gates = workspace.Gates
 		local gate35 = gates:FindFirstChild("35 Bee Gate")
 		local gate30 = gates:FindFirstChild("30 Bee Gate")
@@ -43269,6 +43349,7 @@ do
 		else
 			state.bees = 10
 		end
+		end)
 	end
 
 	autoGiftedBasic = function()
@@ -64797,11 +64878,17 @@ do
 			end
 
 			_G.loading = nil
-			claimHive()
+			local claimOk, claimErr = pcall(claimHive)
+			if not claimOk then
+				warn("[Aether] claimHive error: " .. tostring(claimErr))
+			end
 			if not cfg then
 				return
 			end
-			updateAvailableFields()
+			local fieldsOk, fieldsErr = pcall(updateAvailableFields)
+			if not fieldsOk then
+				warn("[Aether] updateAvailableFields error: " .. tostring(fieldsErr))
+			end
 			local patternFolder, faceFolder, Puffshrooms, followFolder, Badges
 
 			do
