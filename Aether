@@ -64672,11 +64672,13 @@ end)
 do
 	_G.aetherStage("[Aether] tab: Home")
 	local Home = controls.home.AddFolder("Home")
+	_G.aetherStage("[Aether] home: folder ok")
 	local uptimeLabel = Home.AddLabel("Uptime: 00:00:00")
 	local serverUptimeLabel = Home.AddLabel("Server Uptime: " .. formatTime(workspace.ServerTime.Value))
 	Home.AddHorizontalAlignment()
 	local sessionHoneyLabel = Home.AddLabel("Session Honey: 0?")
 	local honeyPerHourLabel = Home.AddLabel("Honey per Hour: 0?")
+	_G.aetherStage("[Aether] home: labels ok")
 
 	threads:Add("Stats", function()
 		while task.wait(1) do
@@ -64689,6 +64691,7 @@ do
 			honeyPerHourLabel.Text = "Honey per Hour: " .. formatNumber(H)
 		end
 	end)
+	_G.aetherStage("[Aether] home: stats thread ok")
 
 	controls["Stop Everything"] = Home.AddSwitch("Stop Everything", function(stop)
 		if not stop or not threads:Get("Autofarm") then
@@ -64713,17 +64716,21 @@ do
 
 		state.stop = stop or nil
 	end)
+	_G.aetherStage("[Aether] home: stop switch ok")
 
 	Home.Toggle(true)
+	_G.aetherStage("[Aether] home: toggle ok")
 end
 
 logger.log("Started")
+_G.aetherStage("[Aether] home: logger ok")
 
 if not isfolder("aether") then
 	makefolder("aether")
 end
 
 writefile("aether/default.json", HttpService:JSONEncode(cfg))
+_G.aetherStage("[Aether] home: writefile ok")
 
 if isfile("aether-" .. localPlayer.Name .. ".json") then
 	local lastConfigName = readfile("aether-" .. localPlayer.Name .. ".json")
